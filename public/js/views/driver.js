@@ -1,6 +1,6 @@
 // Driver focus: everything about one driver in one place. Click a driver anywhere
 // (timing tower, map, battles, radio, moments, race control) to follow them here.
-import { esc, teamColor, sessionKind, segClass, driverOrder, currentStint, stintList, compoundLetter, parseLap, fmtLap, sessionLocalTime, trackState } from '../format.js';
+import { esc, teamColor, sessionKind, segClass, driverOrder, currentStint, stintList, compoundLetter, parseLap, fmtLap, sessionLocalTime, trackState, sessionPhase } from '../format.js';
 import { rejoinEstimate, raceGaps } from '../racegaps.js';
 import { penalties, penaltyBadge } from '../penalties.js';
 import { investigations, STATUS_LABEL } from '../investigations.js';
@@ -150,7 +150,8 @@ export class DriverPanel {
     }
     if (kind === 'race') {
       const pl = this.store.circuit?.pitLoss;
-      if (!pl || l.InPit || l.Retired) return null;
+      // After the chequered flag there is no stop left to make.
+      if (!pl || l.InPit || l.Retired || l.Stopped || sessionPhase(s) === 'finished') return null;
       const ts = trackState(s).key;
       // Cheap stops only while the VSC is fully on: once it's ending, racing resumes before the
       // car is out of the pit lane (Qatar 2026: Norris and Hadjar lost a full stop on lap 11).
