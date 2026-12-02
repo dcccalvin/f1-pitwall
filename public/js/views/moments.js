@@ -151,8 +151,10 @@ export class Moments {
   }
 
   update() {
-    if (this.drawn === this.seq && this.items.length && this.drawnSel === this.store.selected) return;
+    const fav = this.store.favNum?.();
+    if (this.drawn === this.seq && this.items.length && this.drawnSel === this.store.selected && this.drawnFav === fav) return;
     this.drawnSel = this.store.selected;
+    this.drawnFav = fav;
     const fresh = this.drawn >= 0 ? this.items.filter((m) => m.id > this.drawn).length : 0;
     this.drawn = this.seq;
     const off = this.store.state.SessionInfo?.GmtOffset;
@@ -168,7 +170,8 @@ export class Moments {
       else if (m.d) body = `${chip(m.d)} ${m.text}`;
       else body = m.text;
       const mine = this.store.selected && (m.num === this.store.selected || m.d2?.num === this.store.selected);
-      return `<div class="moment ${m.cls}${i < fresh ? ' fresh' : ''}${mine ? ' mine' : ''}">
+      const isFav = fav && (m.num === fav || m.d2?.num === fav);
+      return `<div class="moment ${m.cls}${i < fresh ? ' fresh' : ''}${mine ? ' mine' : ''}${isFav ? ' fav' : ''}">
         <span class="m-ico">${ICON[m.kind] || ICON.flag}</span>
         <div class="m-body">${body}</div>
         <div class="m-time">${m.lap ? `L${esc(m.lap)} · ` : ''}${esc(sessionLocalTime(m.utc, off).slice(0, 5))}</div>

@@ -1235,3 +1235,6 @@ body.replaying .delay-btn { display: none; }
 /* starting grid: your favourite's slot */
 .nu-slot.fav { background: var(--fav-tint); border-color: var(--fav); border-left-color: var(--tc); }
 .nu-slot.fav .nu-who b { display: inline-flex; align-items: center; gap: 4px; }
+/* feeds: your favourite's battles, moments and radio clips get a gold edge */
+.battle.fav, .moment.fav, .clip.fav { box-shadow: inset 3px 0 0 var(--fav); background: var(--fav-tint); }
+.battle.fav.mine, .moment.fav.mine, .clip.fav.mine { background: linear-gradient(var(--fav-tint), var(--fav-tint)), var(--sel); }
