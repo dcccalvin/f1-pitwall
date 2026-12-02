@@ -74,6 +74,9 @@ export class Settings {
       <section class="set-sec">
         <h3>About <span class="tag">v${esc(info.version || '?')}</span></h3>
         ${info.folder && local ? `<p class="muted">Running from <b>${esc(info.folder)}</b></p>` : ''}
+        ${info.keepAwake ? `<p class="muted">${!info.keepAwake.enabled ? 'Keeping the laptop awake during sessions is switched off (<code>keepAwake</code> in config.json).'
+          : info.keepAwake.on ? '<b>Keeping this laptop awake</b> while the session is on. Closing the lid still puts it to sleep.'
+          : 'The laptop is kept awake from an hour before each live session until it ends.'}</p>` : ''}
         <p class="muted">Unofficial personal dashboard built on F1's public live timing feed. Not associated with Formula 1. Circuit outlines from MultiViewer. For personal use only.</p>
       </section>`;
   }
