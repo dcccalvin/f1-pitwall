@@ -1272,3 +1272,5 @@ body.replaying .delay-btn { display: none; }
   .ch-row { grid-template-columns: 20px 26px 28px minmax(0, 1fr) 42px 32px 62px; gap: 6px; }
   .ch-team { display: none; }
 }
+.nu-fav-k [data-show-panel] { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.nu-fav-k [data-show-panel]:hover { color: var(--text); }

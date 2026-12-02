@@ -124,7 +124,7 @@ export class NextUp {
       ? `<div class="nu-last">${esc(lastName)} is over. <button class="btn" data-hub="show">Show ${esc(lastName)} timing</button></div>`
       : `<div class="nu-last">Timing fills in once the session starts. <button class="btn" data-hub="show">Show the timing now</button></div>`;
     el.innerHTML = `<div class="nu">${top}${this.#favCard(d)}${grid}${last}
-      <div class="actions"><button class="btn" data-open-replays>Watch a replay</button><button class="btn" data-hub="demo">Try the demo race</button></div></div>`;
+      <div class="actions"><button class="btn" data-show-panel="champ">Championship standings</button><button class="btn" data-open-replays>Watch a replay</button><button class="btn" data-hub="demo">Try the demo race</button></div></div>`;
   }
 
   /** Your favourite's car number this weekend: the feed's, else the grid's, else the standings'. */
@@ -149,7 +149,7 @@ export class NextUp {
       const ahead = st.drivers.find((x) => x.pos === me.pos - 1);
       const behind = st.drivers.find((x) => x.pos === me.pos + 1);
       const gap = me.pos === 1 ? (behind ? `leads ${behind.code} by ${me.points - behind.points}` : 'leads') : ahead ? `${ahead.points - me.points} behind ${ahead.code}` : '';
-      lines.push(['Championship', `<b>${ord(me.pos)}</b> · ${me.points} pts${gap ? ` · ${esc(gap)}` : ''}${me.wins ? ` · ${me.wins} win${me.wins > 1 ? 's' : ''}` : ''}`, `after round ${st.round}`]);
+      lines.push(['<span data-show-panel="champ" title="Open the Championship panel">Championship</span>', `<b>${ord(me.pos)}</b> · ${me.points} pts${gap ? ` · ${esc(gap)}` : ''}${me.wins ? ` · ${me.wins} win${me.wins > 1 ? 's' : ''}` : ''}`, `after round ${st.round}`]);
     }
     const done = (d?.weekend || []).map((w) => {
       const r = w.results.find((x) => x.num === String(num));

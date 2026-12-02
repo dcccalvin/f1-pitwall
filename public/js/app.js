@@ -176,6 +176,12 @@ const layout = new Layout(store);
 const views = [header, tower, map, rc, radio, strategy, telemetry, battles, moments, radar, driverPanel, pace, standingsView, sheet, replayBar, nextUp];
 store.selected = localStorage.getItem('selected') || null;
 
+// Buttons that bring a panel to the front (e.g. "Championship standings" in Up next).
+document.addEventListener('click', (e) => {
+  const p = e.target.closest('[data-show-panel]');
+  if (p) { e.stopImmediatePropagation(); layout.reveal(p.dataset.showPanel); }
+}, true);
+
 // Click a driver anywhere to follow them; double-click to open the Driver panel.
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-select]');
