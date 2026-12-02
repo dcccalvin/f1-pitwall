@@ -170,10 +170,11 @@ export class TrackMap {
     const r = this.circuit.size * 0.019;
     g = svg('g', { class: 'car-dot', 'data-num': num });
     const halo = svg('circle', { r: r * 1.5, class: 'halo', 'stroke-width': r * 0.28 });
+    const ring = svg('circle', { r: r * 1.75, class: 'fav-ring', 'stroke-width': r * 0.32 }); // your favourite
     const circle = svg('circle', { r, fill: teamColor(d), 'stroke-width': r * 0.35 });
     const text = svg('text', { x: r * 1.45, y: r * 0.55, 'font-size': r * 2.1, 'stroke-width': r * 0.55 });
     text.textContent = d?.Tla || num;
-    g.append(halo, circle, text);
+    g.append(halo, ring, circle, text);
     this.carLayer.append(g);
     this.dots.set(num, g);
     return g;
@@ -253,7 +254,10 @@ export class TrackMap {
     const labels = []; // placed label boxes, so crowded labels can be hidden
     const lw = this.circuit.size * 0.075, lh = this.circuit.size * 0.04;
     const sel = this.store.selected;
-    const prio = sel && order.includes(sel) ? [sel, ...order.filter((n) => n !== sel)] : order;
+    const fav = this.store.favNum?.();
+    // Labels are placed in this order, so the followed car's and your favourite's always show.
+    const first = [sel, fav].filter((n, k, a) => n && order.includes(n) && a.indexOf(n) === k);
+    const prio = [...first, ...order.filter((n) => !first.includes(n))];
 
     const zoomK = this.#zoomK();
     const dotScale = 1 / zoomK ** 0.65; // dots grow a little when zoomed in, not hugely
@@ -301,13 +305,13 @@ export class TrackMap {
       const clash = labels.some((b) => Math.abs(b.x - p.x) < lw * dotScale && Math.abs(b.y - p.y) < lh * dotScale);
       if (!clash) labels.push(p);
       const faded = sel && sel !== num && this.follow;
-      const cls = `car-dot${i === 0 ? ' leader' : ''}${sel === num ? ' selected' : ''}${l.Retired || l.Stopped ? ' dim' : ''}${clash ? ' nolabel' : ''}${faded ? ' faded' : ''}`;
+      const cls = `car-dot${i === 0 ? ' leader' : ''}${sel === num ? ' selected' : ''}${fav === num ? ' fav' : ''}${l.Retired || l.Stopped ? ' dim' : ''}${clash ? ' nolabel' : ''}${faded ? ' faded' : ''}`;
       if (g.getAttribute('class') !== cls) g.setAttribute('class', cls);
       this.gone.delete(num); // fades back in at its new place
     });
     for (const [num, g] of this.dots) if (!seen.has(num) && !g.classList.contains('gone')) { g.classList.add('gone'); this.gone.add(num); }
-    // draw leader & selected on top
-    const top = [order[0], this.store.selected].filter((n) => n && this.dots.get(n));
+    // draw the leader, your favourite and the followed car on top
+    const top = [order[0], fav, this.store.selected].filter((n) => n && this.dots.get(n));
     for (const n of top) if (this.carLayer.lastChild !== this.dots.get(n)) this.carLayer.append(this.dots.get(n));
     this.#camera(selPoint, dt);
   }

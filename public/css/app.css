@@ -1204,3 +1204,8 @@ body.replaying .delay-btn { display: none; }
 .fav-chip.danger .fav-sub, .fav-chip.out .fav-sub { color: var(--down); }
 @media (max-width: 1300px) { .fav-chip .fav-sub { display: none; } }
 .fav-opts { display: flex; flex-direction: column; gap: 9px; margin: 14px 0 4px; }
+/* track map: a gold ring round your favourite's dot */
+.car-dot .fav-ring { display: none; fill: none; stroke: var(--fav); }
+.car-dot.fav .fav-ring { display: block; }
+.car-dot.fav text { fill: var(--fav); }
+.car-dot.fav.faded { opacity: .75; }
