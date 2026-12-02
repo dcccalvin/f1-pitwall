@@ -1209,3 +1209,20 @@ body.replaying .delay-btn { display: none; }
 .car-dot.fav .fav-ring { display: block; }
 .car-dot.fav text { fill: var(--fav); }
 .car-dot.fav.faded { opacity: .75; }
+/* Up next: your favourite's card (championship, this weekend, grid slot, last race) */
+.nu-fav { display: flex; flex-wrap: wrap; gap: 14px 26px; align-items: center; margin-top: 18px; padding: 14px 16px; border: var(--rule) solid var(--line-2); border-radius: var(--radius); box-shadow: inset 3px 0 0 var(--tc, var(--fav)); background: var(--fav-tint); cursor: pointer; }
+.nu-fav:hover { border-color: var(--fav); }
+.nu-fav.none { cursor: default; background: none; box-shadow: none; justify-content: space-between; color: var(--text-2); padding: 10px 14px; }
+.nu-fav-who { display: flex; align-items: center; gap: 12px; min-width: 190px; }
+.nu-fav-who .av { width: 46px; height: 46px; }
+.nu-fav-who .nu-k { display: flex; align-items: center; gap: 5px; color: var(--fav); }
+.nu-fav-who b { display: block; font-size: 22px; font-weight: 800; line-height: 1.15; }
+.nu-fav-who small { display: block; color: var(--text-3); font-size: var(--fs-xs); }
+.nu-fav-lines { flex: 1 1 340px; display: flex; flex-direction: column; gap: 7px; font-size: var(--fs-md); }
+.nu-fav-lines > div { display: flex; gap: 12px; align-items: baseline; }
+.nu-fav-k { flex: none; width: 104px; color: var(--text-3); font-size: var(--fs-xs); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.nu-fav-v { font-variant-numeric: tabular-nums; }
+.nu-fav-v em { color: var(--text-3); font-style: normal; font-size: var(--fs-xs); }
+.nu-fav-v .nu-chg { display: inline; }
+.nu-fav-s { display: inline-flex; flex-direction: column; align-items: center; min-width: 44px; margin-right: 6px; padding: 3px 6px; border: var(--rule) solid var(--line-2); border-radius: var(--radius); }
+.nu-fav-s small { color: var(--text-3); font-size: 10px; font-weight: 700; letter-spacing: .04em; }

@@ -9,7 +9,10 @@ export class Settings {
     this.dlg = document.getElementById('settings');
     this.body = document.getElementById('settings-body');
     document.getElementById('settings-btn').addEventListener('click', () => this.open());
-    document.addEventListener('click', (e) => { if (e.target.closest('[data-open-f1tv]')) this.open('f1tv'); });
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('[data-open-f1tv]')) this.open('f1tv');
+      if (e.target.closest('[data-open-fav]')) this.open('favourite');
+    });
     this.dlg.addEventListener('click', (e) => { if (e.target === this.dlg) this.dlg.close(); });
     this.body.addEventListener('click', (e) => this.#onClick(e));
     this.body.addEventListener('change', (e) => {
