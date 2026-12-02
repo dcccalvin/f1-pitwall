@@ -94,7 +94,8 @@ server/
   recorder.js             Writes the live feed to recordings/*.jsonl (one file per session, lock file)
   record.js               `npm run record`: recorder without the dashboard
   timeline.js             State + rolling history, so each screen can watch with its own delay
-  weekend.js              "Up next": next session, starting grid after penalties, start forecast
+  weekend.js              "Up next": next session, starting grid after penalties, start forecast, this weekend's results
+  standings.js            Drivers' and constructors' standings and the last race's result (Jolpica)
   transcribe.js           Team radio -> text with a local Whisper model (queue, cache, model loading)
   keepawake.js            Holds off sleep while a live session is on (Windows: SetThreadExecutionState via PowerShell; macOS: caffeinate)
 
@@ -116,13 +117,16 @@ public/
   js/racegaps.js          Every car's time behind the leader (lapped cars too) and the pit rejoin estimate
   js/crossover.js         Lap times as a weather signal: slicks slowing, inters quickening, which is faster
   js/media.js             Driver photos, team logos, car images (F1's public images via /api/img)
+  js/favourite.js         Your favourite driver: saved per device, matched by three-letter code, the star icon
+  js/championship.js      Points tables, "if it ended now" standings, points left in the season, who can still win
   js/layout.js            Dock layout: columns, tab groups, drag and drop, presets, phone tabs, focus mode
   js/views/
     header.js             Top bar: event, lap / clock / countdowns, track status pill, weather, rain chip
     tower.js              Timing tower (columns, sectors, tyres, gaps, penalties, photos)
     nextup.js             "Up next" between sessions: countdown, forecast, starting grid and why it changed
     map.js                Track map: outline, cars, grid before the start, follow mode, marshal sectors
-    driver.js             Driver panel: one followed driver in detail, pit rejoin estimate, quali cut-off
+    driver.js             Driver panel: one followed driver in detail, pit rejoin estimate, quali cut-off, championship
+    standings.js          Championship panel: drivers' and constructors' standings, live points, the title fight
     pace.js               Lap time and gap charts
     radar.js              Weather radar with forecast frames and outlook
     battles.js            Close fights (cars within a second)
@@ -132,7 +136,7 @@ public/
     strategy.js           Tyre stints per driver
     telemetry.js          Car telemetry (F1 TV only)
     sheet.js              Phone: driver detail sheet
-    settings.js           Settings dialog: phone QR, data source, F1 TV token, version
+    settings.js           Settings dialog: phone QR, favourite driver, data source, F1 TV token, version
     replay.js             Replay list and the player bar at the bottom
     flagshow.js           Waving flag, screen-edge glow, start lights
 ```
@@ -244,7 +248,8 @@ Things that are not obvious and that the code depends on:
 | `GET /api/transcripts?session` | Team radio transcripts for a session, and the speech model's status. |
 | `GET /api/forecast?lat&lon` | 3-hour rain forecast on a 7×7 grid around the circuit (Open-Meteo). |
 | `GET /api/radar` | RainViewer radar frame list. |
-| `GET /api/nextup` | Next session, starting grid after penalties, start forecast (`server/weekend.js`). `?fresh` skips the cache. |
+| `GET /api/nextup` | Next session, starting grid after penalties, start forecast and `weekend` (each finished session of the meeting with everyone's place) (`server/weekend.js`). `?fresh` skips the cache. |
+| `GET /api/standings` | `{ season, round, drivers, teams, last }`: both championships after the last counted round and that race's result (`server/standings.js`, Jolpica, cached 30 minutes). `?fresh` skips the cache. |
 | `GET /api/schedule` | The season's sessions and circuits with coordinates (Jolpica). |
 
 "This laptop only" means the request must come from `localhost` (`isLocal()`), so a phone on the Wi-Fi can't change your token or stop a live recording.
@@ -286,6 +291,9 @@ One object, `store`, is passed to every view. The useful parts:
 | `history`, `circuit`, `schedule`, `map` | Lap history, circuit data (pit loss), season schedule, the map view. |
 | `flagShow(key)`, `lightsOut()` | The flag and start-light animations. |
 | `alerts` | Whether the followed driver gets pop-ups. |
+| `fav`, `favNum()`, `setFavourite(f)` | Your favourite driver (`{ num, tla, name, team, colour }`), their car number in the session on screen (or `null`), and setting it (a record, a car number in this session, or `null`). |
+| `favAuto`, `favAlerts`, `favRadio` | Follow them when a session starts; pop-ups for them while following someone else; play their radio as it arrives. Each has a `set…(on)`. |
+| `standings` | The `/api/standings` answer, refreshed every 30 minutes. |
 
 ### 7.2 Views
 
@@ -323,12 +331,14 @@ Full states also arrive on reconnects, delay changes and replay jumps. They are 
 - `format.js`: `esc()` (always escape text you put in HTML), `parseLap`, `fmtLap`, `fmtClock`, `sessionKind`, `sessionPhase`, `trackState`, `restartInfo`, `startProcedure`, `sessionOver`, `driverOrder`, `currentStint`, `stintList`, `teamColor`, `sessionLocalTime`.
 - `history.js`: `store.history.of(num)` gives every lap of a car `{ lap, time, pb, purple, pit, comp, pos, gap }`.
 - `penalties.js`: `penalties(state, history)` gives each car's owed time penalty, drive-through or stop-go.
+- `favourite.js`: `isFavourite(fav, num, tla)` for any row you draw, `favouriteNum(fav, driverList)`, and `STAR` (the icon). Match on the three-letter code first: a driver's race number can change between seasons.
+- `championship.js`: `liveStandings(state, standings, schedule)` adds the points each car would score from its current place (races and sprints, from lights out until the round shows up in Jolpica's standings); `pointsLeft(round, schedule)`, `titleRace(rows, left)`, `sessionRound()`, `ord()`. Change `RACE_POINTS` / `SPRINT_POINTS` if the points system changes.
 - `media.js`: `avatar(driver)`, `headshot`, `teamLogo`, `carImage`, `img()`. Images that fail to load remove themselves.
 - `tracker.js`: `EstimatedTracker` (positions from timing loops: `progress()`, `visible()`, `pace()`, `last()`) and `GpsTracker` (F1 TV positions).
 
 ### 7.6 Settings saved per device
 
-All in `localStorage`: `layout, focus, mtab, towerCols, density, theme, accent, delay, selected, driverAlerts, flagAnim, mapFollow, paceMode, radarZoom, radioAuto, radioClean, teleA, teleB`. Clearing site data in the browser resets a device to defaults.
+All in `localStorage`: `layout, focus, mtab, towerCols, density, theme, accent, delay, selected, driverAlerts, flagAnim, mapFollow, paceMode, radarZoom, radioAuto, radioClean, teleA, teleB, favourite, favAuto, favAlerts, favRadio, favFollowed, champTab`. Clearing site data in the browser resets a device to defaults.
 
 ## 8. Recipes: common changes
 
@@ -382,6 +392,7 @@ A few regulation numbers are written into the code. Search for them if the rules
 - How many cars go through in Q1/Q2 when F1 doesn't say (`tower.js`, knockout zone).
 - How long a formation lap may take before it reads "Waiting for the start" (12 min, `startProcedure()` in `format.js`).
 - When a finished session counts as old (60 min after its scheduled end, `sessionOver()`).
+- Championship points: 25-18-15-12-10-8-6-4-2-1 for a race, 8 to 1 for a sprint, no fastest-lap point (`RACE_POINTS`, `SPRINT_POINTS` in `championship.js`). The Q1 knockout count in the favourite's top-bar chip mirrors the tower's (`header.js`).
 
 Drivers, teams, colours, photos, circuits and the calendar all come from live sources and need no changes.
 
@@ -410,13 +421,13 @@ Everything is free and needs no account. If one disappears, only its own feature
 | F1 live timing (`livetiming.formula1.com`) | All timing, radio clips | No live data; replays and demo still work. |
 | MultiViewer (`api.multiviewer.app`) | Circuit outlines, pit-loss figures | Cached outlines keep working; new circuits show no map. |
 | F1 media (`media.formula1.com`) | Driver photos, team logos, cars | No pictures (cached ones stay). |
-| OpenF1 (`api.openf1.org`) | Up next: sessions, starting grid, qualifying result, drivers | Falls back to formula1.com's grid and the feed's own qualifying order. |
+| OpenF1 (`api.openf1.org`) | Up next: sessions, starting grid, qualifying result, drivers, this weekend's session results | Falls back to formula1.com's grid and the feed's own qualifying order; the favourite's card leaves out the weekend. |
 | formula1.com results pages | Penalty explanation under the grid (and the grid itself as a fallback) | The grid still shows; drivers read "Down 5" without a reason. |
 | Open-Meteo | Rain forecast on the radar, forecast for the start | No forecast. |
 | Hugging Face (first run only) | Downloading the Whisper speech model into `cache/models/` | Transcription waits until it can download; once downloaded it works offline. |
 | RainViewer | Radar frames | No radar frames. |
 | Esri (ArcGIS) | Grey base map under the radar | Radar without a base map. |
-| Jolpica (Ergast) | Season schedule, circuit coordinates | No schedule-based countdown or weather location. |
+| Jolpica (Ergast) | Season schedule, circuit coordinates, both championships, the last race's result | No schedule-based countdown or weather location; no Championship panel or championship lines. |
 
 ## 11. Conventions
 
