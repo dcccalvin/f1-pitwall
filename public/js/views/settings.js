@@ -15,6 +15,8 @@ export class Settings {
     this.body.addEventListener('change', (e) => {
       const o = e.target.dataset?.favOpt;
       if (o === 'auto') store.setFavAuto(e.target.checked);
+      if (o === 'alerts') store.setFavAlerts(e.target.checked);
+      if (o === 'radio') store.setFavRadio(e.target.checked);
     });
   }
 
@@ -112,6 +114,8 @@ export class Settings {
         ${picks ? `<div class="dv-pick fav-pick">${picks}</div>` : '<p class="muted">The drivers appear here once Pit Wall has loaded a session or the next grid.</p>'}
         ${fav ? `<div class="fav-opts">
           <label class="switch"><input type="checkbox" data-fav-opt="auto" ${this.store.favAuto ? 'checked' : ''}><span></span>Follow them when a session starts</label>
+          <label class="switch"><input type="checkbox" data-fav-opt="alerts" ${this.store.favAlerts ? 'checked' : ''}><span></span>Pop-ups for their pit stops, overtakes, fastest laps, penalties and radio, even while following someone else</label>
+          <label class="switch"><input type="checkbox" data-fav-opt="radio" ${this.store.favRadio ? 'checked' : ''}><span></span>Play their team radio as it arrives</label>
         </div>
         <div class="row-actions"><button type="button" class="btn" data-fav-clear>No favourite</button></div>` : ''}
       </section>`;

@@ -100,6 +100,10 @@ const store = {
   },
   favAuto: localStorage.getItem('favAuto') !== '0',
   setFavAuto(on) { this.favAuto = !!on; localStorage.setItem('favAuto', this.favAuto ? '1' : '0'); },
+  favAlerts: localStorage.getItem('favAlerts') !== '0', // pop-ups for them even while following someone else
+  setFavAlerts(on) { this.favAlerts = !!on; localStorage.setItem('favAlerts', this.favAlerts ? '1' : '0'); },
+  favRadio: localStorage.getItem('favRadio') === '1', // play their team radio as it arrives
+  setFavRadio(on) { this.favRadio = !!on; localStorage.setItem('favRadio', this.favRadio ? '1' : '0'); },
   playRadio(path) { radio.toggle(path); },
 
   setLook({ density, accent, theme }) {

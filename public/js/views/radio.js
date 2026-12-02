@@ -342,9 +342,14 @@ export class TeamRadio {
     const caps = Array.isArray(data?.Captures) ? data.Captures : Object.values(data?.Captures || {});
     const last = caps.filter(Boolean).at(-1);
     const sel = this.store.selected;
-    if (last && sel && this.store.alerts && String(last.RacingNumber) === String(sel)) {
-      const tla = this.store.state.DriverList?.[sel]?.Tla || sel;
-      this.store.toast(`New team radio from ${tla} · click to play`, 'driver', () => this.toggle(last.Path));
+    const fav = this.store.favNum?.();
+    const from = last && String(last.RacingNumber);
+    const isFav = !!fav && from === fav;
+    // Your favourite's radio can play by itself (Settings), even with auto-play off.
+    if (isFav && this.store.favRadio && (this.audio.paused || !this.playing)) { setTimeout(() => this.toggle(last.Path), 300); return; }
+    if (last && ((sel && this.store.alerts && from === String(sel)) || (isFav && this.store.favAlerts))) {
+      const tla = this.store.state.DriverList?.[from]?.Tla || from;
+      this.store.toast(`${isFav ? '★ ' : ''}New team radio from ${tla} · click to play`, isFav ? 'fav' : 'driver', () => this.toggle(last.Path));
     }
     if (!this.auto.checked) return;
     if (last && (this.audio.paused || !this.playing)) setTimeout(() => this.toggle(last.Path), 300);
