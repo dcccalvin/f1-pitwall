@@ -1181,7 +1181,13 @@ body.replaying .delay-btn { display: none; }
 .dv-pick button.fav { border-color: var(--fav); background: var(--fav-tint); }
 .dv-pick button.fav span { display: inline-flex; align-items: center; gap: 3px; }
 .toast.fav { border-left-color: var(--fav); background: var(--panel-3); font-weight: 600; }
-.tag.fav { display: inline-flex; align-items: center; gap: 4px; color: var(--fav); border-color: var(--fav); }
+.tag.fav { display: inline-flex; align-items: center; gap: 4px; color: var(--fav); box-shadow: inset 0 0 0 1px var(--fav); }
 .fav-pick { margin-top: 10px; }
 .fav-pick button.on { border-color: var(--fav); background: var(--fav-tint); }
 .fav-pick button span { display: inline-flex; align-items: center; gap: 3px; }
+/* timing tower: a star before the code and a warm tint behind the row */
+.tw-row.fav { background: var(--fav-tint); }
+.tw-row.fav.selected { background: linear-gradient(var(--fav-tint), var(--fav-tint)), var(--sel); }
+.d-fav { display: inline-flex; margin-right: -2px; }
+.d-fav[hidden] { display: none; }
+.d-fav .star { width: 11px; height: 11px; }

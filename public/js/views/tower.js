@@ -4,6 +4,7 @@ import { esc, teamColor, sessionKind, segClass, driverOrder, currentStint, compo
 import { penalties, penaltyBadge } from '../penalties.js';
 import { investigations, openByCar, STATUS_LABEL } from '../investigations.js';
 import { avatar } from '../media.js';
+import { STAR } from '../favourite.js';
 
 // prio: higher = kept longer when space runs out. min = px needed.
 const COLUMNS = [
@@ -115,7 +116,7 @@ export class Tower {
     e.innerHTML = `
       <div class="c-pos"><span class="posn"></span></div>
       <div class="c-delta"></div>
-      <div class="c-driver"><span class="d-av"></span><span class="d-tla"></span><span class="d-num"></span><span class="d-name"></span><span class="d-pen" hidden title="Penalty not served yet"></span><span class="d-inv" hidden>INV</span><span class="d-badge" hidden></span></div>
+      <div class="c-driver"><span class="d-av"></span><span class="d-fav" hidden title="Your favourite driver">${STAR}</span><span class="d-tla"></span><span class="d-num"></span><span class="d-name"></span><span class="d-pen" hidden title="Penalty not served yet"></span><span class="d-inv" hidden>INV</span><span class="d-badge" hidden></span></div>
       <div class="c-tyre"><span class="tyre"></span><span class="tyre-age"></span></div>
       <div class="c-num c-gap r"></div>
       <div class="c-num c-int r"></div>
@@ -130,7 +131,7 @@ export class Tower {
     const q = (s) => e.querySelector(s);
     r = {
       el: e, cache: {},
-      pos: q('.posn'), delta: q('.c-delta'), num: q('.d-num'), tla: q('.d-tla'), name: q('.d-name'), badge: q('.d-badge'), pen: q('.d-pen'), inv: q('.d-inv'), av: q('.d-av'),
+      pos: q('.posn'), fav: q('.d-fav'), delta: q('.c-delta'), num: q('.d-num'), tla: q('.d-tla'), name: q('.d-name'), badge: q('.d-badge'), pen: q('.d-pen'), inv: q('.d-inv'), av: q('.d-av'),
       tyre: q('.tyre'), age: q('.tyre-age'), gap: q('.c-gap'), int: q('.c-int'), last: q('.c-last'), best: q('.c-best'),
       sectors: [...e.querySelectorAll('.c-sec')].map((s) => ({ segs: s.querySelector('.segs'), v: s.querySelector('.sec-v') })),
       speed: q('.c-speed'), pits: q('.c-pits'),
@@ -179,6 +180,7 @@ export class Tower {
     const pens = kind === 'race' ? penalties(s, this.store.history) : {};
     // Stewards' cases still open (under investigation now, or after the session).
     const inv = openByCar(investigations(s));
+    const favNum = this.store.favNum?.();
     const seen = new Set();
     order.forEach((num, i) => {
       seen.add(num);
@@ -191,6 +193,8 @@ export class Tower {
       r.el.classList.toggle('out', !!out);
       r.el.classList.toggle('inpit', !!l.InPit);
       r.el.classList.toggle('selected', this.store.selected === num);
+      const isFav = favNum === num;
+      if (r.cache.fav !== isFav) { r.cache.fav = isFav; r.el.classList.toggle('fav', isFav); r.fav.hidden = !isFav; }
       r.el.classList.toggle('danger', advance != null && i >= advance && !l.KnockedOut);
       r.el.classList.toggle('cutline', advance != null && i === advance - 1);
       r.el.classList.toggle('p1', i === 0);
