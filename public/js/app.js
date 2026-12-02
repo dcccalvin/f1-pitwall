@@ -21,6 +21,7 @@ import { DriverSheet } from './views/sheet.js';
 import { Settings } from './views/settings.js';
 import { Replays, ReplayBar } from './views/replay.js';
 import { NextUp } from './views/nextup.js';
+import { loadFavourite, saveFavourite, favouriteFrom, favouriteNum } from './favourite.js';
 
 const dirty = new Set(['*']);
 
@@ -84,6 +85,18 @@ const store = {
 
   alerts: localStorage.getItem('driverAlerts') !== '0',
   setAlerts(on) { this.alerts = !!on; localStorage.setItem('driverAlerts', this.alerts ? '1' : '0'); },
+
+  // Your favourite driver (saved on this screen): starred everywhere, in the top bar,
+  // followed when a session starts, and alerts for them even while following someone else.
+  fav: loadFavourite(),
+  /** The favourite's car number in the session on screen (null if they're not in it). */
+  favNum() { return favouriteNum(this.fav, this.state.DriverList); },
+  /** Set the favourite: a record ({ num, tla, name, team, colour }), a car number in this session, or null. */
+  setFavourite(f) {
+    this.fav = f == null ? null : typeof f === 'object' ? f : favouriteFrom(this.state.DriverList?.[f], f);
+    saveFavourite(this.fav);
+    dirty.add('*');
+  },
   playRadio(path) { radio.toggle(path); },
 
   setLook({ density, accent, theme }) {
