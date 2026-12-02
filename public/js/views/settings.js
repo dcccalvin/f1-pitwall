@@ -1,5 +1,7 @@
 // Settings: phone link (QR), data source, F1 TV connection.
-import { esc } from '../format.js';
+import { esc, teamColor } from '../format.js';
+import { avatar } from '../media.js';
+import { favouriteFrom, isFavourite, STAR } from '../favourite.js';
 
 export class Settings {
   constructor(store) {
@@ -37,6 +39,8 @@ export class Settings {
           <p class="muted" style="margin-top:10px">Tip: add it to your home screen for a full-screen app. Each screen keeps its own delay.</p></div></div>`
           : '<p>No network connection found. Connect this laptop to Wi-Fi.</p>'}
       </section>
+
+      ${this.#favSection()}
 
       <section class="set-sec" data-sec="source">
         <h3>Data source</h3>
@@ -81,7 +85,41 @@ export class Settings {
       </section>`;
   }
 
+  /** Drivers to pick from: this session's, else the next grid's, else the championship's. */
+  #favChoices() {
+    const dl = this.store.state.DriverList || {};
+    let list = Object.entries(dl).filter(([, d]) => d?.Tla).map(([n, d]) => ({ ...favouriteFrom(d, n), d }));
+    if (!list.length) list = (this.store.nextup?.grid?.rows || []).map((r) => ({ num: r.num, tla: r.driver?.tla || '', name: `${r.driver?.first || ''} ${r.driver?.last || ''}`.trim(), team: r.driver?.team || '', colour: r.driver?.colour || '' }));
+    if (!list.length) list = (this.store.standings?.drivers || []).map((x) => ({ num: x.num, tla: x.code, name: x.name, team: x.team, colour: '' }));
+    return list.filter((x) => x.tla || x.num).sort((a, b) => (a.team || '').localeCompare(b.team || '') || (a.tla || '').localeCompare(b.tla || ''));
+  }
+
+  #favSection() {
+    const fav = this.store.fav;
+    this.favList = this.#favChoices();
+    const picks = this.favList.map((x, i) => {
+      const d = x.d || { Tla: x.tla, TeamColour: x.colour, RacingNumber: x.num };
+      const on = isFavourite(fav, x.num, x.tla);
+      return `<button type="button" data-fav-i="${i}" class="${on ? 'on' : ''}" style="--tc:${teamColor(d)}" title="${esc(x.name || x.tla)}${x.team ? ` · ${esc(x.team)}` : ''}">${avatar(d, 'av')}<span>${on ? STAR : ''}${esc(x.tla || x.num)}</span></button>`;
+    }).join('');
+    return `<section class="set-sec" data-sec="favourite">
+        <h3>Favourite driver ${fav ? `<span class="tag fav">${STAR}${esc(fav.tla || fav.num)}</span>` : '<span class="tag">None</span>'}</h3>
+        <p>Your favourite is starred in the timing, on the map and in the results, sits in the top bar with their place and gap, and gets the Driver panel when a session starts. Saved on this screen only, so each phone or laptop can have its own.</p>
+        ${picks ? `<div class="dv-pick fav-pick">${picks}</div>` : '<p class="muted">The drivers appear here once Pit Wall has loaded a session or the next grid.</p>'}
+        ${fav ? '<div class="row-actions"><button type="button" class="btn" data-fav-clear>No favourite</button></div>' : ''}
+      </section>`;
+  }
+
   async #onClick(e) {
+    const pick = e.target.closest('[data-fav-i]');
+    if (pick || e.target.closest('[data-fav-clear]')) {
+      const x = pick ? this.favList?.[Number(pick.dataset.favI)] : null;
+      const same = x && isFavourite(this.store.fav, x.num, x.tla);
+      this.store.setFavourite(x && !same ? { num: x.num, tla: x.tla, name: x.name, team: x.team, colour: x.colour } : null);
+      const sec = this.body.querySelector('[data-sec="favourite"]');
+      if (sec) sec.outerHTML = this.#favSection();
+      return;
+    }
     const m = e.target.closest('[data-mode]');
     if (m && !m.disabled) {
       const body = { mode: m.dataset.mode === 'demo-f1tv' ? 'demo' : m.dataset.mode, f1tv: m.dataset.mode === 'demo-f1tv' };
