@@ -157,6 +157,8 @@ export class Header {
     if (over) $('wet-chip').hidden = true;
     else this.#wet(s, fresh);
 
+    this.#fav(s, kind, phase, idle || over);
+
     const st = this.store.status || {};
     const state = !this.store.connected ? 'reconnecting' : st.state || 'connecting';
     $('conn').dataset.state = state;
@@ -169,6 +171,58 @@ export class Header {
     $('delay-big').textContent = `${this.store.delay}s`;
     if (document.activeElement !== this.range) this.range.value = this.store.delay;
     this.range.max = this.store.maxDelay || 300;
+  }
+
+  /**
+   * Your favourite driver in the top bar: their place and the gap that matters in this
+   * session (to the car ahead in a race, to the cut-off zone in qualifying). Click to follow.
+   */
+  #fav(s, kind, phase, idle) {
+    const chip = $('fav-chip');
+    const fav = this.store.fav;
+    const num = fav && !idle ? this.store.favNum() : null;
+    const l = num ? s.TimingData?.Lines?.[num] : null;
+    if (!fav || !l) { chip.hidden = true; return; }
+    const dl = s.DriverList || {};
+    const d = dl[num] || {};
+    const order = driverOrder(s);
+    const i = order.indexOf(num);
+    const pos = Number(l.Position) || i + 1;
+    let sub = '', cls = '', tip = '';
+    if (kind === 'race') {
+      const grid = Number(s.TimingAppData?.Lines?.[num]?.GridPos);
+      if (phase === 'pre') sub = grid ? `starts P${grid}` : 'on the grid';
+      else if (l.Retired || l.Stopped) { sub = l.Retired ? 'out of the race' : 'stopped'; cls = 'out'; }
+      else if (l.InPit) { sub = 'in the pits'; cls = 'pit'; }
+      else if (i === 0) {
+        const gap = s.TimingData?.Lines?.[order[1]]?.GapToLeader;
+        sub = gap ? `leads by ${String(gap).replace(/^\+/, '')}` : 'leading';
+        cls = 'lead';
+      } else {
+        const iv = l.IntervalToPositionAhead?.Value;
+        const ahead = dl[order[i - 1]]?.Tla || order[i - 1];
+        sub = iv && !/LAP/i.test(iv) ? `${iv} to ${ahead}` : String(l.GapToLeader || '');
+      }
+      if (grid && phase !== 'pre') tip = `Started P${grid} · ${grid > pos ? `up ${grid - pos}` : grid < pos ? `down ${pos - grid}` : 'no change'}`;
+    } else if (kind === 'quali') {
+      const part = Number(s.TimingData?.SessionPart) || 1;
+      const stats = Array.isArray(l.Stats) ? l.Stats[part - 1] : l.Stats?.[part - 1];
+      const advance = part < 3 ? (Number(s.TimingData?.NoEntries?.[part]) || (part === 1 ? (order.length >= 22 ? 16 : 15) : 10)) : null;
+      if (l.KnockedOut) { sub = `out in Q${Math.max(1, part - 1)}`; cls = 'out'; }
+      else if (advance && i >= advance) { sub = 'in the drop zone'; cls = 'danger'; }
+      else sub = i === 0 ? 'fastest' : String(stats?.TimeDiffToFastest || l.TimeDiffToFastest || '');
+    } else {
+      sub = i === 0 ? 'fastest' : String(l.TimeDiffToFastest || l.BestLapTime?.Value || '');
+    }
+    chip.hidden = false;
+    chip.dataset.select = num;
+    chip.className = `fav-chip ${cls}`;
+    chip.style.setProperty('--tc', `#${(d.TeamColour || fav.colour || '777').replace('#', '')}`);
+    chip.title = `Your favourite: ${d.FullName || fav.name || d.Tla}${tip ? ` · ${tip}` : ''} · click to follow`;
+    const set = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+    set('fav-tla', d.Tla || fav.tla || num);
+    set('fav-pos', l.ShowPosition === false && kind !== 'race' ? '–' : `P${pos}`);
+    set('fav-sub', sub);
   }
 
   /** Rain / wet-session chip: live rainfall, race control wet declarations, rain risk, wet tyres. */

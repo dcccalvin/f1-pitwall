@@ -1191,3 +1191,15 @@ body.replaying .delay-btn { display: none; }
 .d-fav { display: inline-flex; margin-right: -2px; }
 .d-fav[hidden] { display: none; }
 .d-fav .star { width: 11px; height: 11px; }
+/* top bar: your favourite's place and gap (click to follow) */
+.fav-chip { flex: none; display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 11px 0 9px; border-radius: var(--radius); border: var(--rule) solid var(--line-2); box-shadow: inset 3px 0 0 var(--tc, var(--fav)); font-size: var(--fs-sm); white-space: nowrap; }
+.fav-chip[hidden] { display: none; }
+.fav-chip:hover { border-color: var(--fav); }
+.fav-chip b { font-size: 14px; font-weight: 800; letter-spacing: .02em; }
+.fav-chip .fav-pos { font-weight: 800; font-variant-numeric: tabular-nums; }
+.fav-chip .fav-sub { color: var(--text-2); font-variant-numeric: tabular-nums; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.fav-chip.lead .fav-sub { color: var(--text); }
+.fav-chip.pit .fav-sub { color: var(--pit); }
+.fav-chip.danger { border-color: var(--down); }
+.fav-chip.danger .fav-sub, .fav-chip.out .fav-sub { color: var(--down); }
+@media (max-width: 1300px) { .fav-chip .fav-sub { display: none; } }
