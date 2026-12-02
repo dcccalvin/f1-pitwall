@@ -446,5 +446,11 @@ wakeLock();
 
 // ------------------------------------------------------------------ schedule
 fetch('/api/schedule').then((r) => r.json()).then((sch) => { store.schedule = sch; dirty.add('*'); }).catch(() => {});
+// Championship standings (for your favourite and the live points); the server keeps them 30 minutes.
+function loadStandings() {
+  fetch('/api/standings').then((r) => r.json()).then((j) => { if (j.drivers?.length) { store.standings = j; dirty.add('*'); } }).catch(() => {});
+}
+loadStandings();
+setInterval(loadStandings, 30 * 60000);
 // Between sessions, notice when an old session goes stale or the next one comes close.
 setInterval(() => dirty.add('*'), 30000);

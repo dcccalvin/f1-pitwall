@@ -17,6 +17,7 @@ import { F1Feed } from './f1feed.js';
 import { Simulator } from './simulator.js';
 import { Replayer, describe } from './replay.js';
 import { nextUp } from './weekend.js';
+import { standings } from './standings.js';
 import { Transcriber } from './transcribe.js';
 import { KeepAwake } from './keepawake.js';
 import { sessionPhase, sessionStartUtc, sessionOver } from '../public/js/format.js';
@@ -220,7 +221,7 @@ async function schedule() {
   sessions.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   // Circuit coordinates, for the weather radar.
   const raceList = races.map((r) => ({
-    name: r.raceName, date: r.date, circuit: r.Circuit?.circuitName, locality: r.Circuit?.Location?.locality,
+    round: Number(r.round) || null, name: r.raceName, date: r.date, circuit: r.Circuit?.circuitName, locality: r.Circuit?.Location?.locality,
     country: r.Circuit?.Location?.country, lat: Number(r.Circuit?.Location?.lat), lon: Number(r.Circuit?.Location?.long),
   }));
   scheduleCache = { at: Date.now(), data: { sessions, races: raceList } };
@@ -444,6 +445,10 @@ const server = http.createServer(async (req, res) => {
       // Next session, starting grid (after penalties) and start-time weather, for the screen between sessions.
       const sch = await schedule().catch(() => null);
       return sendJson(res, 200, await nextUp(sch, { force: url.searchParams.has('fresh'), state: timeline.state }));
+    }
+    if (url.pathname === '/api/standings') {
+      // Drivers' championship and the last race's result (Jolpica), for your favourite driver.
+      return sendJson(res, 200, await standings({ force: url.searchParams.has('fresh') }));
     }
     if (url.pathname === '/api/schedule') {
       try { return sendJson(res, 200, await schedule()); } catch (e) { return sendJson(res, 200, { sessions: [], error: e.message }); }
