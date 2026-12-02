@@ -300,7 +300,7 @@ function onMsgs(msgs) {
   for (const [t, topic, data] of msgs) {
     applyMessage(store.state, topic, data);
     // Race control also says "RACE START" at lights out: a second trigger for the start lights.
-    if (topic === 'RaceControlMessages' && (Array.isArray(data?.Messages) ? data.Messages : Object.values(data?.Messages || {})).some((m) => /^(RACE|SPRINT) START/i.test(m?.Message || ''))) store.lightsOut?.();
+    if (topic === 'RaceControlMessages' && (Array.isArray(data?.Messages) ? data.Messages : Object.values(data?.Messages || {})).some((m) => /^(RACE|SPRINT) START\b/i.test(m?.Message || ''))) store.lightsOut?.();
     if (topic === 'ExtrapolatedClock') store.clockSeen = { utc: store.state.ExtrapolatedClock?.Utc, t };
     estimated.onMessage(t, topic, data, store.state);
     gps.onMessage(t, topic, data);
