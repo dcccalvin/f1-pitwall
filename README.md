@@ -23,6 +23,8 @@
 - [At a glance](#at-a-glance)
 - [The timing tower](#the-timing-tower)
 - [Follow a driver](#follow-a-driver)
+- [Your favourite driver](#your-favourite-driver)
+- [Championship](#championship)
 - [Track map and the start](#track-map-and-the-start)
 - [Team radio, with live captions](#team-radio-with-live-captions)
 - [Flags you can see](#flags-you-can-see)
@@ -47,7 +49,9 @@
 | --- | --- |
 | **Timing tower** | Positions, gaps, intervals, sectors, mini-sectors, tyres, pit stops, places gained, driver photos, penalty and stewards badges |
 | **Track map** | Every car on the circuit, the grid before the start, follow mode, marshal-sector flags |
-| **Driver focus** | One driver in detail: where they would rejoin if they pitted now, penalties owed, investigations, lap chart, their radio |
+| **Driver focus** | One driver in detail: where they would rejoin if they pitted now, penalties owed, investigations, championship points, lap chart, their radio |
+| **Favourite driver** | Starred everywhere, their place and gap in the top bar, followed when a session starts, alerts even while you watch someone else |
+| **Championship** | Drivers' and constructors' standings, live points while a race runs, who can still win the title |
 | **Team radio** | Every clip, with the driver who is talking and a live caption made on your laptop |
 | **Flags** | A waving flag and the screen edges lighting up when the track status changes; the five red lights at the start |
 | **Weather** | Rain radar with a two-hour forecast, rain chips, and warnings from lap times when rain or a drying track changes things |
@@ -74,7 +78,36 @@ Click a driver anywhere (tower, map, battles, radio, race control) and every pan
 - **Stewards**: each case with its stage and reason. **Track limits** strikes and the black-and-white flag.
 - Gaps to the cars ahead and behind, last, best and ideal lap, tyres and stints, sectors with personal bests, a lap-time chart and the driver's team radio.
 - In qualifying: how far inside or outside the cut-off they are.
+- **Championship**: their place and points, and during a race what this result would make them.
 - Optional pop-ups for their pit stops, overtakes, fastest laps and radio.
+
+## Your favourite driver
+
+Pick a favourite in **Settings** or with the **Favourite** star in the Driver panel. Each screen keeps its own, so the laptop and your phone can back different drivers.
+
+<p align="center"><img src="docs/screenshots/favourite.png" alt="Lando Norris as the favourite during the 2026 Qatar Grand Prix: a star in the timing tower, a gold ring on the track map, the Driver panel, and P5 with the gap to Verstappen in the top bar"></p>
+
+- **Top bar**: their place and the gap that matters: to the car ahead in a race, the drop zone in qualifying. Click to follow them. Between sessions it shows their championship place.
+- **Starred everywhere**: the timing tower, a gold ring on the track map (always drawn on top), battles, moments, team radio, the starting grid and the results.
+- **Followed when a session starts**, so the Driver panel is already on them. Pick someone else and that sticks for the session.
+- **Pop-ups for them even while you follow someone else**: pit stops, overtakes, fastest laps, penalties and team radio. Their radio can also play by itself.
+
+<p align="center"><img src="docs/screenshots/favourite-up-next.png" width="720" alt="Up next before Abu Dhabi: the favourite's card with their championship place, the gap to the driver ahead, wins, and their result last time out"></p>
+
+Between sessions, **Up next** has their card: championship place and the gap to the driver ahead, how each session of the weekend went (FP1 P3 · Quali P4...), their grid slot, or the last race when the weekend hasn't started. After a race, the results card sums up their race in one line.
+
+<p align="center"><img src="docs/screenshots/favourite-results.png" width="560" alt="Qatar results with the favourite's line: finished P5, started P3, two stops and their best lap"></p>
+
+## Championship
+
+The **Championship** panel has the drivers' and the constructors' standings. While a race or sprint is running, the points each car would score from its place are added live, with the places each driver or team would gain or lose ("if it ended now"). It counts the races and sprints left, says who can still win each title, and marks the champions once nobody can catch them. Open it from its tab, or from **Championship standings** in Up next.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/championship.png" alt="Drivers' standings after round 22 of 2026: Antonelli champion, the favourite highlighted"></td>
+    <td><img src="docs/screenshots/championship-teams.png" alt="Constructors' standings after round 22 of 2026: Mercedes champions"></td>
+  </tr>
+</table>
 
 ## Track map and the start
 
@@ -275,6 +308,8 @@ If the internet drops, a bar says so and Pit Wall reconnects by itself as soon a
 | Rain radar | RainViewer, on an Esri base map |
 | Forecasts | Open-Meteo |
 | Season schedule, circuit locations | Jolpica |
+| Championship standings, last race result | Jolpica |
+| This weekend's session results | OpenF1 |
 | Radio transcripts | Whisper, run locally |
 
 Want to change something? The **[developer guide](docs/DEVELOPER.md)** explains every part of the code and how to change it.
