@@ -12,6 +12,10 @@ export class Settings {
     document.addEventListener('click', (e) => { if (e.target.closest('[data-open-f1tv]')) this.open('f1tv'); });
     this.dlg.addEventListener('click', (e) => { if (e.target === this.dlg) this.dlg.close(); });
     this.body.addEventListener('click', (e) => this.#onClick(e));
+    this.body.addEventListener('change', (e) => {
+      const o = e.target.dataset?.favOpt;
+      if (o === 'auto') store.setFavAuto(e.target.checked);
+    });
   }
 
   async open(focus) {
@@ -106,7 +110,10 @@ export class Settings {
         <h3>Favourite driver ${fav ? `<span class="tag fav">${STAR}${esc(fav.tla || fav.num)}</span>` : '<span class="tag">None</span>'}</h3>
         <p>Your favourite is starred in the timing, on the map and in the results, sits in the top bar with their place and gap, and gets the Driver panel when a session starts. Saved on this screen only, so each phone or laptop can have its own.</p>
         ${picks ? `<div class="dv-pick fav-pick">${picks}</div>` : '<p class="muted">The drivers appear here once Pit Wall has loaded a session or the next grid.</p>'}
-        ${fav ? '<div class="row-actions"><button type="button" class="btn" data-fav-clear>No favourite</button></div>' : ''}
+        ${fav ? `<div class="fav-opts">
+          <label class="switch"><input type="checkbox" data-fav-opt="auto" ${this.store.favAuto ? 'checked' : ''}><span></span>Follow them when a session starts</label>
+        </div>
+        <div class="row-actions"><button type="button" class="btn" data-fav-clear>No favourite</button></div>` : ''}
       </section>`;
   }
 

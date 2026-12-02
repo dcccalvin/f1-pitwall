@@ -1203,3 +1203,4 @@ body.replaying .delay-btn { display: none; }
 .fav-chip.danger { border-color: var(--down); }
 .fav-chip.danger .fav-sub, .fav-chip.out .fav-sub { color: var(--down); }
 @media (max-width: 1300px) { .fav-chip .fav-sub { display: none; } }
+.fav-opts { display: flex; flex-direction: column; gap: 9px; margin: 14px 0 4px; }

@@ -74,11 +74,12 @@ const store = {
    * Follow a driver everywhere (tower, map, telemetry, driver panel...).
    * reveal: also bring the Driver panel to the front (double-click, or on a phone).
    */
-  select(num, { open = false, reveal = false, toggle = true } = {}) {
+  select(num, { open = false, reveal = false, toggle = true, quiet = false } = {}) {
     const next = num == null ? null : String(num);
     this.selected = toggle && this.selected === next && !open && !reveal ? null : next;
     if (this.selected) localStorage.setItem('selected', this.selected); else localStorage.removeItem('selected');
-    if (this.selected && (open || reveal || layout.mobile)) layout.reveal('driver');
+    // quiet: follow without switching a phone to the Driver panel (automatic follows).
+    if (this.selected && (open || reveal || (layout.mobile && !quiet))) layout.reveal('driver');
     if (!this.selected && this.map?.follow) this.map.setFollow(false);
     dirty.add('*');
   },
@@ -97,6 +98,8 @@ const store = {
     saveFavourite(this.fav);
     dirty.add('*');
   },
+  favAuto: localStorage.getItem('favAuto') !== '0',
+  setFavAuto(on) { this.favAuto = !!on; localStorage.setItem('favAuto', this.favAuto ? '1' : '0'); },
   playRadio(path) { radio.toggle(path); },
 
   setLook({ density, accent, theme }) {
@@ -273,7 +276,24 @@ function onState(m) {
   }).catch(() => {});
   store.clockSeen = { utc: store.state.ExtrapolatedClock?.Utc, t: m.at };
   computeDerived();
+  followFavourite();
   dirty.add('*');
+}
+
+/**
+ * A session this screen hasn't shown before: follow your favourite in it (once, so
+ * picking someone else afterwards sticks, even across reloads).
+ */
+function followFavourite() {
+  if (!store.favAuto || !store.fav) return;
+  const info = store.state.SessionInfo || {};
+  const key = String(info.Path || info.Key || '');
+  const num = store.favNum();
+  if (!key || !num || !store.state.TimingData?.Lines?.[num] || localStorage.getItem('favFollowed') === key) return;
+  localStorage.setItem('favFollowed', key);
+  if (store.selected === num) return;
+  store.select(num, { toggle: false, quiet: true });
+  store.toast(`Following ${store.state.DriverList?.[num]?.Tla || num}, your favourite`, 'fav');
 }
 
 function onMsgs(msgs) {
