@@ -51,12 +51,18 @@ export class Moments {
     const when = this.store.status?.mode === 'replay' ? this.store.dataNow() : t;
     this.items.push({ ...m, t, id: ++this.seq, lap: state.LapCount?.CurrentLap, utc: new Date(when).toISOString() });
     if (this.items.length > 120) this.items.shift();
-    // Pop-up for the driver you're following.
+    // Pop-up for the driver you're following, and for your favourite even when you aren't.
     const sel = this.store.selected;
-    if (this.store.alerts && sel && (m.num === sel || m.d2?.num === sel) && this.live) {
+    const fav = this.store.favNum?.();
+    const about = (n) => n && (m.num === n || m.d2?.num === n);
+    const asSel = this.store.alerts && about(sel);
+    const asFav = this.store.favAlerts && about(fav);
+    if ((asSel || asFav) && this.live) {
       const plain = String(m.text).replace(/<[^>]+>/g, '');
       const who = m.d ? (m.kind === 'pass' ? `${m.d.tla} passes ${m.d2.tla} ` : `${m.d.tla} `) : '';
-      this.store.toast(`${who}${plain}`, m.kind === 'out' || m.kind === 'pen' ? 'red' : 'driver', () => this.store.select(sel, { reveal: true, toggle: false }));
+      const target = asSel ? sel : fav;
+      const cls = m.kind === 'out' || m.kind === 'pen' ? 'red' : asFav ? 'fav' : 'driver';
+      this.store.toast(`${asFav ? '★ ' : ''}${who}${plain}`, cls, () => this.store.select(target, { reveal: true, toggle: false }));
     }
   }
 
@@ -90,7 +96,8 @@ export class Moments {
     if (topic === 'RaceControlMessages') {
       const msgs = Array.isArray(data?.Messages) ? data.Messages : Object.values(data?.Messages || {});
       for (const m of msgs) if (m && /EXTRA FORMATION LAP|START (PROCEDURE )?(HAS BEEN |IS )?ABORTED|ABORTED START|START (HAS BEEN |IS )?(DELAYED|POSTPONED)|DELAYED START|(START|FORMATION LAPS?) BEHIND THE SAFETY CAR|RACE DISTANCE|LAPS? REDUCED/i.test(m.Message || '')) this.#add(t, state, { kind: 'flag', cls: 'yellow', text: esc(m.Message) });
-      for (const m of msgs) if (m && /PENALTY|DISQUALIF/.test(m.Message || '')) this.#add(t, state, { kind: 'pen', cls: 'pen', text: esc(m.Message.replace(/^FIA STEWARDS:\s*/, '')) });
+      // Penalties name the car ("CAR 4 (NOR) - 5 SECOND TIME PENALTY ..."): keep its number for alerts.
+      for (const m of msgs) if (m && /PENALTY|DISQUALIF/.test(m.Message || '')) this.#add(t, state, { kind: 'pen', cls: 'pen', num: /\bCARS? (\d{1,2}) \([A-Z]{3}\)/.exec(m.Message)?.[1], text: esc(m.Message.replace(/^FIA STEWARDS:\s*/, '')) });
       for (const m of msgs) if (m && /WILL (RESUME|RESTART|START) AT|WILL NOT RESUME/i.test(m.Message || '')) this.#add(t, state, { kind: 'flag', cls: 'resume', text: esc(m.Message) + ' (track time)' });    }
 
     if (topic === 'PitLaneTimeCollection') {
@@ -144,8 +151,10 @@ export class Moments {
   }
 
   update() {
-    if (this.drawn === this.seq && this.items.length && this.drawnSel === this.store.selected) return;
+    const fav = this.store.favNum?.();
+    if (this.drawn === this.seq && this.items.length && this.drawnSel === this.store.selected && this.drawnFav === fav) return;
     this.drawnSel = this.store.selected;
+    this.drawnFav = fav;
     const fresh = this.drawn >= 0 ? this.items.filter((m) => m.id > this.drawn).length : 0;
     this.drawn = this.seq;
     const off = this.store.state.SessionInfo?.GmtOffset;
@@ -161,7 +170,8 @@ export class Moments {
       else if (m.d) body = `${chip(m.d)} ${m.text}`;
       else body = m.text;
       const mine = this.store.selected && (m.num === this.store.selected || m.d2?.num === this.store.selected);
-      return `<div class="moment ${m.cls}${i < fresh ? ' fresh' : ''}${mine ? ' mine' : ''}">
+      const isFav = fav && (m.num === fav || m.d2?.num === fav);
+      return `<div class="moment ${m.cls}${i < fresh ? ' fresh' : ''}${mine ? ' mine' : ''}${isFav ? ' fav' : ''}">
         <span class="m-ico">${ICON[m.kind] || ICON.flag}</span>
         <div class="m-body">${body}</div>
         <div class="m-time">${m.lap ? `L${esc(m.lap)} · ` : ''}${esc(sessionLocalTime(m.utc, off).slice(0, 5))}</div>

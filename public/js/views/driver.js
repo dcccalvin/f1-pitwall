@@ -1,10 +1,12 @@
 // Driver focus: everything about one driver in one place. Click a driver anywhere
 // (timing tower, map, battles, radio, moments, race control) to follow them here.
-import { esc, teamColor, sessionKind, segClass, driverOrder, currentStint, stintList, compoundLetter, parseLap, fmtLap, sessionLocalTime, trackState } from '../format.js';
+import { esc, teamColor, sessionKind, segClass, driverOrder, currentStint, stintList, compoundLetter, parseLap, fmtLap, sessionLocalTime, trackState, sessionPhase } from '../format.js';
 import { rejoinEstimate, raceGaps } from '../racegaps.js';
 import { penalties, penaltyBadge } from '../penalties.js';
 import { investigations, STATUS_LABEL } from '../investigations.js';
 import { avatar, teamLogo, carImage, img } from '../media.js';
+import { isFavourite, STAR } from '../favourite.js';
+import { liveStandings, ord } from '../championship.js';
 
 const COMP_COLOR = { SOFT: 'var(--tyre-soft)', MEDIUM: 'var(--tyre-medium)', HARD: 'var(--tyre-hard)', INTERMEDIATE: 'var(--tyre-inter)', WET: 'var(--tyre-wet)' };
 const list = (raw) => (Array.isArray(raw) ? raw : Object.values(raw || {})).filter(Boolean);
@@ -22,6 +24,12 @@ export class DriverPanel {
       else if (t.dataset.radio) store.playRadio?.(t.dataset.radio);
       else if (t.dataset.act === 'follow') { store.map?.setFollow(!store.map.follow); this.key = ''; store.dirty(); }
       else if (t.dataset.act === 'alerts') { store.setAlerts(!store.alerts); this.key = ''; store.dirty(); }
+      else if (t.dataset.act === 'fav') {
+        const num = store.selected, d = store.state.DriverList?.[num];
+        const was = isFavourite(store.fav, num, d?.Tla);
+        store.setFavourite(was ? null : num);
+        store.toast(was ? `${d?.Tla || num} is no longer your favourite` : `${d?.Tla || num} is your favourite driver: starred everywhere, in the top bar, and followed when a session starts`, was ? '' : 'fav');
+      }
       else if (t.dataset.act === 'clear') store.select(null);
       else if (t.dataset.num) store.select(t.dataset.num);
     });
@@ -104,12 +112,23 @@ export class DriverPanel {
       cases: investigations(s).filter((x) => x.cars.some((c) => c.num === String(num))).map((x) => [x.status, x.reason, x.where, x.decision, x.cars.map((c) => c.tla).join(' & ')]),
       penaltyItems: (pens[num]?.items || []).map((x) => [x.kind, x.secs, x.served || '']),
       pid: d.PublicIdRight || d.HeadshotUrl || '', theme: document.body.dataset.theme,
-      follow: !!this.store.map?.follow, alerts: !!this.store.alerts,
+      follow: !!this.store.map?.follow, alerts: !!this.store.alerts, fav: isFavourite(this.store.fav, num, d.Tla),
+      champ: this.#champ(s, d.Tla),
     };
     const key = JSON.stringify(model);
     if (key === this.key) return;
     this.key = key;
     this.root.innerHTML = this.#render(model, s, kind);
+  }
+
+  /** Championship place and points, and in a race what this result would make them. */
+  #champ(s, code) {
+    const st = this.store.standings;
+    if (!code || !st?.drivers?.length) return null;
+    const live = liveStandings(s, st, this.store.schedule)?.rows.get(code);
+    const base = st.drivers.find((x) => x.code === code);
+    if (live) return { pos: live.newPos, points: live.now, add: live.add, was: live.pos, wasPoints: live.points };
+    return base ? { pos: base.pos, points: base.points, wins: base.wins, round: st.round } : null;
   }
 
   /** Session-specific insight: qualifying cut-off margin, or race pit-stop rejoin estimate. */
@@ -131,9 +150,12 @@ export class DriverPanel {
     }
     if (kind === 'race') {
       const pl = this.store.circuit?.pitLoss;
-      if (!pl || l.InPit || l.Retired) return null;
+      // After the chequered flag there is no stop left to make.
+      if (!pl || l.InPit || l.Retired || l.Stopped || sessionPhase(s) === 'finished') return null;
       const ts = trackState(s).key;
-      const loss = Number(ts === 'sc' ? pl.sc : ts.startsWith('vsc') ? pl.vsc : pl.normal);
+      // Cheap stops only while the VSC is fully on: once it's ending, racing resumes before the
+      // car is out of the pit lane (Qatar 2026: Norris and Hadjar lost a full stop on lap 11).
+      const loss = Number(ts === 'sc' ? pl.sc : ts === 'vsc' ? pl.vsc : pl.normal);
       // An unserved time penalty is served stationary at the next stop: it adds to the loss.
       const owed = pens[num]?.pending || 0;
       const est = rejoinEstimate(s, num, loss, owed);
@@ -159,7 +181,7 @@ export class DriverPanel {
         }
         finish = ` · if it ended now with penalties applied: P${p2}`;
       }
-      const under = ts === 'sc' ? ' under the safety car' : ts.startsWith('vsc') ? ' under the VSC' : '';
+      const under = ts === 'sc' ? ' under the safety car' : ts === 'vsc' ? ' under the VSC' : ts === 'vsc-ending' ? ' (VSC ending: a full stop)' : '';
       const note = `Pit loss ${loss.toFixed(1)} s${under}${owed ? ` + ${owed} s penalty served at the stop` : ''} · estimate${finish}`;
       return { kind: 'race', text: parts.join(' · '), note };
     }
@@ -176,9 +198,10 @@ export class DriverPanel {
         ${img(carImage(s.DriverList?.[m.num]), 'dv-car')}
         <div class="dv-pos">${esc(m.pos || '–')}</div>
         ${avatar(s.DriverList?.[m.num], 'av av-lg')}
-        <div class="dv-who"><b>${esc(m.tla || m.num)}${m.penalty ? ` <em class="d-pen">${esc(m.penalty)}</em>` : ''}</b><span>${esc(m.name || '')} · #${esc(m.num)} · ${img(teamLogo(s.DriverList?.[m.num]), 'dv-logo')}${esc(m.team || '')}</span></div>
+        <div class="dv-who"><b>${m.fav ? `<span class="dv-star" title="Your favourite driver">${STAR}</span>` : ''}${esc(m.tla || m.num)}${m.penalty ? ` <em class="d-pen">${esc(m.penalty)}</em>` : ''}</b><span>${esc(m.name || '')} · #${esc(m.num)} · ${img(teamLogo(s.DriverList?.[m.num]), 'dv-logo')}${esc(m.team || '')}</span></div>
         ${m.status ? `<span class="dv-status">${esc(m.status)}</span>` : ''}
         <div class="dv-actions">
+          <button class="mini-btn fav-btn${m.fav ? ' on' : ''}" data-act="fav" title="${m.fav ? 'Your favourite driver. Click to clear.' : 'Make this your favourite driver: starred everywhere, shown in the top bar, followed when a session starts, with alerts for them'}">${STAR}Favourite</button>
           <button class="mini-btn${m.follow ? ' on' : ''}" data-act="follow" title="Zoom the track map onto this driver">Follow on map</button>
           <button class="mini-btn${m.alerts ? ' on' : ''}" data-act="alerts" title="Pop-ups for this driver's pit stops, overtakes, fastest laps, penalties and radio">Alerts</button>
           <button class="icon-btn" data-act="clear" title="Stop following" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
@@ -203,6 +226,8 @@ export class DriverPanel {
           const lines = m.cases.map(([st, reason, where, decision, who]) => `${STATUS_LABEL[st]}${decision && decision !== STATUS_LABEL[st] ? ` (${decision})` : ''}: ${reason || 'incident'}${where ? `, ${where.toLowerCase()}` : ''}${who.includes('&') ? ` · ${who}` : ''}`);
           return cell('Stewards', esc(head), open.some(([st]) => st !== 'noted') ? 'warn' : '', esc(lines.join(' · ')));
         })() : ''}
+        ${m.champ ? cell('Championship', `${ord(m.champ.pos)} · ${m.champ.points} pts`, m.champ.add != null && m.champ.was && m.champ.pos < m.champ.was ? 'up' : m.champ.add != null && m.champ.was && m.champ.pos > m.champ.was ? 'down' : '',
+          m.champ.add != null ? `If it ended now: +${m.champ.add} (from ${m.champ.was ? ord(m.champ.was) : 'no points'}, ${m.champ.wasPoints} pts)` : `${m.champ.wins} win${m.champ.wins === 1 ? '' : 's'} · after round ${m.champ.round}`) : ''}
         ${m.penaltyItems.length ? cell('Penalties', m.penalty ? `${esc(m.penalty)} owed` : 'All served', m.penalty ? 'bad' : '', m.penaltyItems.map(([k, sec, served]) => `${k === 'time' ? `${sec} s time` : k === 'dt' ? 'Drive-through' : `${sec} s stop/go`}${served === 'withdrawn' ? ' (withdrawn)' : served ? ' (served)' : ''}`).join(' · ')) : ''}
       </div>
       <div class="dv-sec"><div class="dv-h">Sectors</div><div class="dv-sectors">
@@ -217,12 +242,13 @@ export class DriverPanel {
   #empty(s) {
     const order = driverOrder(s);
     const dl = s.DriverList || {};
-    const key = `empty|${order.join()}`;
+    const fav = this.store.favNum?.();
+    const key = `empty|${order.join()}|${fav}`;
     if (key === this.key) return;
     this.key = key;
     this.root.innerHTML = order.length
       ? `<div class="dv-empty"><b>Pick a driver to follow</b><span>Or click one anywhere: timing tower, track map, battles, radio or moments.</span>
-          <div class="dv-pick">${order.map((n) => `<button data-pick="${esc(n)}" style="--tc:${teamColor(dl[n])}">${avatar(dl[n], 'av')}<span>${esc(dl[n]?.Tla || n)}</span></button>`).join('')}</div></div>`
+          <div class="dv-pick">${order.map((n) => `<button data-pick="${esc(n)}" class="${n === fav ? 'fav' : ''}" style="--tc:${teamColor(dl[n])}">${avatar(dl[n], 'av')}<span>${n === fav ? STAR : ''}${esc(dl[n]?.Tla || n)}</span></button>`).join('')}</div></div>`
       : '<div class="feed-empty">Waiting for a session…</div>';
   }
 }

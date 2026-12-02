@@ -35,6 +35,11 @@
     <div class="status-pill" id="track-pill"><span class="flagicon"></span><span id="track-label">—</span></div>
     <div class="wet-chip" id="wet-chip" hidden title=""><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5C6 4.6 3.8 7 3.8 9.6a4.2 4.2 0 0 0 8.4 0C12.2 7 10 4.6 8 1.5Z" fill="currentColor"/></svg><span id="wet-label"></span></div>
 
+    <button class="fav-chip" id="fav-chip" hidden title="Your favourite driver · click to follow">
+      <svg class="star" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.3l2 4.3 4.7.5-3.5 3.2 1 4.6L8 11.5l-4.2 2.4 1-4.6L1.3 6.1 6 5.6z" fill="currentColor"/></svg>
+      <b id="fav-tla"></b><span class="fav-pos" id="fav-pos"></span><span class="fav-sub" id="fav-sub"></span>
+    </button>
+
     <div class="weather" id="weather" title="Weather">
       <div class="wx"><span class="wx-k">Air</span><span class="wx-v" id="wx-air">—</span></div>
       <div class="wx"><span class="wx-k">Track</span><span class="wx-v hot" id="wx-track">—</span></div>
@@ -139,6 +144,10 @@
 
     <section class="widget" id="w-strategy" data-w="strategy">
       <div class="strategy" id="strategy"></div>
+    </section>
+
+    <section class="widget" id="w-champ" data-w="champ">
+      <div class="champ" id="champ"></div>
     </section>
 
     <section class="widget" id="w-telemetry" data-w="telemetry">

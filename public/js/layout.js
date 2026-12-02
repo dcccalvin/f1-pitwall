@@ -15,6 +15,7 @@ export const WIDGETS = {
   control: { title: 'Race control', short: 'Control', icon: I('<path d="M6 21V4M6 4h11l-2 4 2 4H6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round"/>') },
   radio: { title: 'Team radio', short: 'Radio', icon: I('<rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>') },
   strategy: { title: 'Tyre strategy', short: 'Tyres', icon: I('<circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3.5" stroke="currentColor" stroke-width="1.8" fill="none"/>') },
+  champ: { title: 'Championship', short: 'Champs', icon: I('<path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4.5a2.5 2.5 0 0 0 2.6 3.2M17 6h2.5a2.5 2.5 0 0 1-2.6 3.2M12 13v4M8.5 20h7M9.5 17h5" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>') },
   telemetry: { title: 'Car telemetry', short: 'Car', icon: I('<path d="M4 16a8 8 0 1 1 16 0" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="m12 16 4-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>') },
 };
 const LOCK = '<span class="lock" title="Needs F1 TV"><svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/><path d="M5.2 7V5.3a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>';
@@ -22,24 +23,24 @@ const LOCK = '<span class="lock" title="Needs F1 TV"><svg viewBox="0 0 16 16"><r
 export const PRESETS = {
   pitwall: { name: 'Pit wall', desc: 'Timing, map and feeds', layout: { cols: [
     { w: 1.45, groups: [{ tabs: ['tower'] }] },
-    { w: 1, groups: [{ h: 1.1, tabs: ['map', 'battles', 'radar'] }, { h: 1, tabs: ['driver', 'moments', 'control', 'radio', 'pace', 'strategy', 'telemetry'] }] },
+    { w: 1, groups: [{ h: 1.1, tabs: ['map', 'battles', 'radar'] }, { h: 1, tabs: ['driver', 'moments', 'control', 'radio', 'pace', 'strategy', 'champ', 'telemetry'] }] },
   ] } },
   engineer: { name: 'Race engineer', desc: 'Three columns, big screens', layout: { cols: [
     { w: 1.35, groups: [{ tabs: ['tower'] }] },
-    { w: 1, groups: [{ h: 1.25, tabs: ['map', 'radar'] }, { h: 1, tabs: ['driver', 'pace', 'telemetry', 'strategy'] }] },
+    { w: 1, groups: [{ h: 1.25, tabs: ['map', 'radar'] }, { h: 1, tabs: ['driver', 'pace', 'telemetry', 'strategy', 'champ'] }] },
     { w: 0.8, groups: [{ h: 1, tabs: ['battles'] }, { h: 1.3, tabs: ['moments', 'control', 'radio'] }] },
   ] } },
   timing: { name: 'Timing focus', desc: 'Wide tower, slim side bar', layout: { cols: [
     { w: 2.2, groups: [{ tabs: ['tower'] }] },
-    { w: 0.85, groups: [{ h: 1, tabs: ['battles', 'map', 'radar'] }, { h: 1.2, tabs: ['driver', 'moments', 'control', 'radio', 'pace', 'strategy', 'telemetry'] }] },
+    { w: 0.85, groups: [{ h: 1, tabs: ['battles', 'map', 'radar'] }, { h: 1.2, tabs: ['driver', 'moments', 'control', 'radio', 'pace', 'strategy', 'champ', 'telemetry'] }] },
   ] } },
   map: { name: 'Map focus', desc: 'Big live track map', layout: { cols: [
     { w: 0.95, groups: [{ tabs: ['tower'] }] },
-    { w: 1.3, groups: [{ h: 1.9, tabs: ['map'] }, { h: 1, tabs: ['driver', 'battles', 'moments', 'control', 'radio', 'radar', 'pace', 'strategy', 'telemetry'] }] },
+    { w: 1.3, groups: [{ h: 1.9, tabs: ['map'] }, { h: 1, tabs: ['driver', 'battles', 'moments', 'control', 'radio', 'radar', 'pace', 'strategy', 'champ', 'telemetry'] }] },
   ] } },
   sofa: { name: 'Sofa', desc: 'Large text, fewer panels', density: 'large', layout: { cols: [
     { w: 1.3, groups: [{ tabs: ['tower'] }] },
-    { w: 1, groups: [{ h: 1.15, tabs: ['map'] }, { h: 1, tabs: ['driver', 'battles', 'moments', 'control', 'radar'] }] },
+    { w: 1, groups: [{ h: 1.15, tabs: ['map'] }, { h: 1, tabs: ['driver', 'battles', 'moments', 'control', 'radar', 'champ'] }] },
   ] } },
 };
 

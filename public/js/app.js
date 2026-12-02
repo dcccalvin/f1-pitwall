@@ -1,6 +1,6 @@
 // Pit Wall front end: one websocket, one state object, views that redraw on change.
 import { applyMessage } from './merge.js';
-import { parseLap, esc, fmtClock, sessionPhase } from './format.js';
+import { parseLap, esc, fmtClock, sessionPhase, sessionOver } from './format.js';
 import { EstimatedTracker, GpsTracker } from './tracker.js';
 import { Layout, WIDGETS, PRESETS } from './layout.js';
 import { Header } from './views/header.js';
@@ -21,6 +21,8 @@ import { DriverSheet } from './views/sheet.js';
 import { Settings } from './views/settings.js';
 import { Replays, ReplayBar } from './views/replay.js';
 import { NextUp } from './views/nextup.js';
+import { Standings } from './views/standings.js';
+import { loadFavourite, saveFavourite, favouriteFrom, favouriteNum } from './favourite.js';
 
 const dirty = new Set(['*']);
 
@@ -73,17 +75,36 @@ const store = {
    * Follow a driver everywhere (tower, map, telemetry, driver panel...).
    * reveal: also bring the Driver panel to the front (double-click, or on a phone).
    */
-  select(num, { open = false, reveal = false, toggle = true } = {}) {
+  select(num, { open = false, reveal = false, toggle = true, quiet = false } = {}) {
     const next = num == null ? null : String(num);
     this.selected = toggle && this.selected === next && !open && !reveal ? null : next;
     if (this.selected) localStorage.setItem('selected', this.selected); else localStorage.removeItem('selected');
-    if (this.selected && (open || reveal || layout.mobile)) layout.reveal('driver');
+    // quiet: follow without switching a phone to the Driver panel (automatic follows).
+    if (this.selected && (open || reveal || (layout.mobile && !quiet))) layout.reveal('driver');
     if (!this.selected && this.map?.follow) this.map.setFollow(false);
     dirty.add('*');
   },
 
   alerts: localStorage.getItem('driverAlerts') !== '0',
   setAlerts(on) { this.alerts = !!on; localStorage.setItem('driverAlerts', this.alerts ? '1' : '0'); },
+
+  // Your favourite driver (saved on this screen): starred everywhere, in the top bar,
+  // followed when a session starts, and alerts for them even while following someone else.
+  fav: loadFavourite(),
+  /** The favourite's car number in the session on screen (null if they're not in it). */
+  favNum() { return favouriteNum(this.fav, this.state.DriverList); },
+  /** Set the favourite: a record ({ num, tla, name, team, colour }), a car number in this session, or null. */
+  setFavourite(f) {
+    this.fav = f == null ? null : typeof f === 'object' ? f : favouriteFrom(this.state.DriverList?.[f], f);
+    saveFavourite(this.fav);
+    dirty.add('*');
+  },
+  favAuto: localStorage.getItem('favAuto') !== '0',
+  setFavAuto(on) { this.favAuto = !!on; localStorage.setItem('favAuto', this.favAuto ? '1' : '0'); },
+  favAlerts: localStorage.getItem('favAlerts') !== '0', // pop-ups for them even while following someone else
+  setFavAlerts(on) { this.favAlerts = !!on; localStorage.setItem('favAlerts', this.favAlerts ? '1' : '0'); },
+  favRadio: localStorage.getItem('favRadio') === '1', // play their team radio as it arrives
+  setFavRadio(on) { this.favRadio = !!on; localStorage.setItem('favRadio', this.favRadio ? '1' : '0'); },
   playRadio(path) { radio.toggle(path); },
 
   setLook({ density, accent, theme }) {
@@ -148,11 +169,18 @@ const replayBar = new ReplayBar(store);
 const nextUp = new NextUp(store);
 new Replays(store);
 const pace = new Pace(store);
+const standingsView = new Standings(store);
 new Settings(store);
 const layout = new Layout(store);
 
-const views = [header, tower, map, rc, radio, strategy, telemetry, battles, moments, radar, driverPanel, pace, sheet, replayBar, nextUp];
+const views = [header, tower, map, rc, radio, strategy, telemetry, battles, moments, radar, driverPanel, pace, standingsView, sheet, replayBar, nextUp];
 store.selected = localStorage.getItem('selected') || null;
+
+// Buttons that bring a panel to the front (e.g. "Championship standings" in Up next).
+document.addEventListener('click', (e) => {
+  const p = e.target.closest('[data-show-panel]');
+  if (p) { e.stopImmediatePropagation(); layout.reveal(p.dataset.showPanel); }
+}, true);
 
 // Click a driver anywhere to follow them; double-click to open the Driver panel.
 document.addEventListener('click', (e) => {
@@ -260,14 +288,32 @@ function onState(m) {
   }).catch(() => {});
   store.clockSeen = { utc: store.state.ExtrapolatedClock?.Utc, t: m.at };
   computeDerived();
+  followFavourite();
   dirty.add('*');
+}
+
+/**
+ * A session this screen hasn't shown before: follow your favourite in it (once, so
+ * picking someone else afterwards sticks, even across reloads).
+ */
+function followFavourite() {
+  if (!store.favAuto || !store.fav) return;
+  const info = store.state.SessionInfo || {};
+  const key = String(info.Path || info.Key || '');
+  const num = store.favNum();
+  if (!key || !num || !store.state.TimingData?.Lines?.[num] || localStorage.getItem('favFollowed') === key) return;
+  localStorage.setItem('favFollowed', key);
+  if (store.selected === num) return;
+  store.select(num, { toggle: false, quiet: true });
+  // Say so only for a session that's on (not an old one the feed re-sends between sessions).
+  if (!(store.status?.mode === 'live' && sessionOver(store.state, store.dataNow()))) store.toast(`Following ${store.state.DriverList?.[num]?.Tla || num}, your favourite`, 'fav');
 }
 
 function onMsgs(msgs) {
   for (const [t, topic, data] of msgs) {
     applyMessage(store.state, topic, data);
     // Race control also says "RACE START" at lights out: a second trigger for the start lights.
-    if (topic === 'RaceControlMessages' && (Array.isArray(data?.Messages) ? data.Messages : Object.values(data?.Messages || {})).some((m) => /^(RACE|SPRINT) START/i.test(m?.Message || ''))) store.lightsOut?.();
+    if (topic === 'RaceControlMessages' && (Array.isArray(data?.Messages) ? data.Messages : Object.values(data?.Messages || {})).some((m) => /^(RACE|SPRINT) START\b/i.test(m?.Message || ''))) store.lightsOut?.();
     if (topic === 'ExtrapolatedClock') store.clockSeen = { utc: store.state.ExtrapolatedClock?.Utc, t };
     estimated.onMessage(t, topic, data, store.state);
     gps.onMessage(t, topic, data);
@@ -409,5 +455,11 @@ wakeLock();
 
 // ------------------------------------------------------------------ schedule
 fetch('/api/schedule').then((r) => r.json()).then((sch) => { store.schedule = sch; dirty.add('*'); }).catch(() => {});
+// Championship standings (for your favourite and the live points); the server keeps them 30 minutes.
+function loadStandings() {
+  fetch('/api/standings').then((r) => r.json()).then((j) => { if (j.drivers?.length) { store.standings = j; dirty.add('*'); } }).catch(() => {});
+}
+loadStandings();
+setInterval(loadStandings, 30 * 60000);
 // Between sessions, notice when an old session goes stale or the next one comes close.
 setInterval(() => dirty.add('*'), 30000);

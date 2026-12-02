@@ -46,8 +46,17 @@ export function investigations(state) {
       const old = [...byKey.values()].reverse().find((x) => x.cars.map((c) => c.num).sort().join(',') === carKey && (!reason || !x.reason || x.reason === reason));
       if (old) { byKey.delete(old.key); old.key = key; old.at = at; byKey.set(key, old); }
     }
+    // The same incident sent once without its time and once with it (Qatar 2026: "CAR 18 (STR)
+    // NOTED - UNSAFE RELEASE", then "... UNDER INVESTIGATION - UNSAFE RELEASE (19:16:24)").
+    let lookup = key;
+    if (!byKey.has(key) && reason) {
+      const twin = [...byKey.values()].reverse().find((x) => (x.at == null) !== (at == null)
+        && x.cars.map((c) => c.num).sort().join(',') === carKey && x.reason === reason);
+      if (twin && at) { byKey.delete(twin.key); twin.key = key; twin.at = at; byKey.set(key, twin); }
+      else if (twin) lookup = twin.key;
+    }
     // A penalty names only the punished car; attach it to the incident at the same time.
-    let inc = byKey.get(key) || (at && [...byKey.values()].find((x) => x.at === at && cars.every((c) => x.cars.some((y) => y.num === c.num))));
+    let inc = byKey.get(lookup) || (at && [...byKey.values()].find((x) => x.at === at && cars.every((c) => x.cars.some((y) => y.num === c.num))));
     if (!inc) {
       inc = { key, at, cars, where, reason, status, decision, utc: m.Utc };
       byKey.set(key, inc);

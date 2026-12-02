@@ -1,5 +1,7 @@
 // Settings: phone link (QR), data source, F1 TV connection.
-import { esc } from '../format.js';
+import { esc, teamColor } from '../format.js';
+import { avatar } from '../media.js';
+import { favouriteFrom, isFavourite, STAR } from '../favourite.js';
 
 export class Settings {
   constructor(store) {
@@ -7,9 +9,18 @@ export class Settings {
     this.dlg = document.getElementById('settings');
     this.body = document.getElementById('settings-body');
     document.getElementById('settings-btn').addEventListener('click', () => this.open());
-    document.addEventListener('click', (e) => { if (e.target.closest('[data-open-f1tv]')) this.open('f1tv'); });
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('[data-open-f1tv]')) this.open('f1tv');
+      if (e.target.closest('[data-open-fav]')) this.open('favourite');
+    });
     this.dlg.addEventListener('click', (e) => { if (e.target === this.dlg) this.dlg.close(); });
     this.body.addEventListener('click', (e) => this.#onClick(e));
+    this.body.addEventListener('change', (e) => {
+      const o = e.target.dataset?.favOpt;
+      if (o === 'auto') store.setFavAuto(e.target.checked);
+      if (o === 'alerts') store.setFavAlerts(e.target.checked);
+      if (o === 'radio') store.setFavRadio(e.target.checked);
+    });
   }
 
   async open(focus) {
@@ -37,6 +48,8 @@ export class Settings {
           <p class="muted" style="margin-top:10px">Tip: add it to your home screen for a full-screen app. Each screen keeps its own delay.</p></div></div>`
           : '<p>No network connection found. Connect this laptop to Wi-Fi.</p>'}
       </section>
+
+      ${this.#favSection()}
 
       <section class="set-sec" data-sec="source">
         <h3>Data source</h3>
@@ -74,11 +87,53 @@ export class Settings {
       <section class="set-sec">
         <h3>About <span class="tag">v${esc(info.version || '?')}</span></h3>
         ${info.folder && local ? `<p class="muted">Running from <b>${esc(info.folder)}</b></p>` : ''}
+        ${info.keepAwake ? `<p class="muted">${!info.keepAwake.enabled ? 'Keeping the laptop awake during sessions is switched off (<code>keepAwake</code> in config.json).'
+          : info.keepAwake.on ? '<b>Keeping this laptop awake</b> while the session is on. Closing the lid still puts it to sleep.'
+          : 'The laptop is kept awake from an hour before each live session until it ends.'}</p>` : ''}
         <p class="muted">Unofficial personal dashboard built on F1's public live timing feed. Not associated with Formula 1. Circuit outlines from MultiViewer. For personal use only.</p>
       </section>`;
   }
 
+  /** Drivers to pick from: this session's, else the next grid's, else the championship's. */
+  #favChoices() {
+    const dl = this.store.state.DriverList || {};
+    let list = Object.entries(dl).filter(([, d]) => d?.Tla).map(([n, d]) => ({ ...favouriteFrom(d, n), d }));
+    if (!list.length) list = (this.store.nextup?.grid?.rows || []).map((r) => ({ num: r.num, tla: r.driver?.tla || '', name: `${r.driver?.first || ''} ${r.driver?.last || ''}`.trim(), team: r.driver?.team || '', colour: r.driver?.colour || '' }));
+    if (!list.length) list = (this.store.standings?.drivers || []).map((x) => ({ num: x.num, tla: x.code, name: x.name, team: x.team, colour: '' }));
+    return list.filter((x) => x.tla || x.num).sort((a, b) => (a.team || '').localeCompare(b.team || '') || (a.tla || '').localeCompare(b.tla || ''));
+  }
+
+  #favSection() {
+    const fav = this.store.fav;
+    this.favList = this.#favChoices();
+    const picks = this.favList.map((x, i) => {
+      const d = x.d || { Tla: x.tla, TeamColour: x.colour, RacingNumber: x.num };
+      const on = isFavourite(fav, x.num, x.tla);
+      return `<button type="button" data-fav-i="${i}" class="${on ? 'on' : ''}" style="--tc:${teamColor(d)}" title="${esc(x.name || x.tla)}${x.team ? ` · ${esc(x.team)}` : ''}">${avatar(d, 'av')}<span>${on ? STAR : ''}${esc(x.tla || x.num)}</span></button>`;
+    }).join('');
+    return `<section class="set-sec" data-sec="favourite">
+        <h3>Favourite driver ${fav ? `<span class="tag fav">${STAR}${esc(fav.tla || fav.num)}</span>` : '<span class="tag">None</span>'}</h3>
+        <p>Your favourite is starred in the timing, on the map and in the results, sits in the top bar with their place and gap, and gets the Driver panel when a session starts. Saved on this screen only, so each phone or laptop can have its own.</p>
+        ${picks ? `<div class="dv-pick fav-pick">${picks}</div>` : '<p class="muted">The drivers appear here once Pit Wall has loaded a session or the next grid.</p>'}
+        ${fav ? `<div class="fav-opts">
+          <label class="switch"><input type="checkbox" data-fav-opt="auto" ${this.store.favAuto ? 'checked' : ''}><span></span>Follow them when a session starts</label>
+          <label class="switch" title="Their pit stops, overtakes, fastest laps, penalties and team radio"><input type="checkbox" data-fav-opt="alerts" ${this.store.favAlerts ? 'checked' : ''}><span></span>Pop-ups for them, even while following someone else</label>
+          <label class="switch"><input type="checkbox" data-fav-opt="radio" ${this.store.favRadio ? 'checked' : ''}><span></span>Play their team radio as it arrives</label>
+        </div>
+        <div class="row-actions"><button type="button" class="btn" data-fav-clear>No favourite</button></div>` : ''}
+      </section>`;
+  }
+
   async #onClick(e) {
+    const pick = e.target.closest('[data-fav-i]');
+    if (pick || e.target.closest('[data-fav-clear]')) {
+      const x = pick ? this.favList?.[Number(pick.dataset.favI)] : null;
+      const same = x && isFavourite(this.store.fav, x.num, x.tla);
+      this.store.setFavourite(x && !same ? { num: x.num, tla: x.tla, name: x.name, team: x.team, colour: x.colour } : null);
+      const sec = this.body.querySelector('[data-sec="favourite"]');
+      if (sec) sec.outerHTML = this.#favSection();
+      return;
+    }
     const m = e.target.closest('[data-mode]');
     if (m && !m.disabled) {
       const body = { mode: m.dataset.mode === 'demo-f1tv' ? 'demo' : m.dataset.mode, f1tv: m.dataset.mode === 'demo-f1tv' };
