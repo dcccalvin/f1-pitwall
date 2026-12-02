@@ -76,6 +76,23 @@ export class F1Feed extends EventEmitter {
     await this.#connect();
   }
 
+  /**
+   * Start again from a fresh full state. After the computer slept or Pit Wall was frozen,
+   * F1's messages from that time are lost and the state can be quietly wrong (a position
+   * change missed stays missed); a new subscription brings everything up to date.
+   */
+  refresh(reason = 'refresh') {
+    if (this.stopped) return;
+    const c = this.conn;
+    this.conn = null;
+    c?.stop().catch(() => {});
+    clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.attempt = 0;
+    this.log.log?.(`[feed] reconnecting for a fresh state (${reason})`);
+    this.#connect();
+  }
+
   async stop() {
     this.stopped = true;
     clearInterval(this.dog);
