@@ -182,6 +182,22 @@ export class Header {
     const fav = this.store.fav;
     const num = fav && !idle ? this.store.favNum() : null;
     const l = num ? s.TimingData?.Lines?.[num] : null;
+    const set = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+    // Between sessions: their championship place; a click shows Up next with their weekend.
+    const champ = fav && !l ? this.store.standings?.drivers?.find((x) => fav.tla && x.code === fav.tla) : null;
+    if (champ) {
+      chip.hidden = false;
+      delete chip.dataset.select;
+      chip.dataset.hub = 'back';
+      chip.className = 'fav-chip idle';
+      chip.style.setProperty('--tc', `#${(fav.colour || '777').replace('#', '')}`);
+      chip.title = `Your favourite: ${fav.name || fav.tla} · ${champ.points} points, ${champ.wins} win${champ.wins === 1 ? '' : 's'} after round ${this.store.standings.round} · click for their weekend`;
+      set('fav-tla', fav.tla);
+      set('fav-pos', `P${champ.pos}`);
+      set('fav-sub', `${champ.points} pts`);
+      return;
+    }
+    delete chip.dataset.hub;
     if (!fav || !l) { chip.hidden = true; return; }
     const dl = s.DriverList || {};
     const d = dl[num] || {};
@@ -219,7 +235,6 @@ export class Header {
     chip.className = `fav-chip ${cls}`;
     chip.style.setProperty('--tc', `#${(d.TeamColour || fav.colour || '777').replace('#', '')}`);
     chip.title = `Your favourite: ${d.FullName || fav.name || d.Tla}${tip ? ` · ${tip}` : ''} · click to follow`;
-    const set = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
     set('fav-tla', d.Tla || fav.tla || num);
     set('fav-pos', l.ShowPosition === false && kind !== 'race' ? '–' : `P${pos}`);
     set('fav-sub', sub);
