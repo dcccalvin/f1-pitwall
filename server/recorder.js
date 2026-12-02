@@ -84,6 +84,13 @@ export class Recorder {
     this.stream?.write(JSON.stringify({ t, type: 'init', data: state }) + '\n');
   }
 
+  /** A note about Pit Wall itself (connection lost/back, paused, keeping awake), so a later
+   *  look at the recording can tell a quiet session from a gap on our side. Replays skip these. */
+  note(data, t = Date.now()) {
+    if (!this.stream) return;
+    this.stream.write(JSON.stringify({ t, type: 'note', data }) + '\n');
+  }
+
   feed(topic, data, ts, t = Date.now()) {
     if (!this.stream) return;
     this.stream.write(JSON.stringify({ t, type: 'feed', topic, data, ts }) + '\n');
