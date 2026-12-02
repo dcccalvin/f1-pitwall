@@ -1177,6 +1177,7 @@ body.replaying .delay-btn { display: none; }
 .mini-btn.fav-btn:hover .star { color: var(--fav); }
 .mini-btn.fav-btn.on { background: var(--fav); color: var(--fav-ink); border-color: var(--fav); }
 .mini-btn.fav-btn.on .star { color: var(--fav-ink); }
+.dv-who .dv-star { display: inline; overflow: visible; }
 .dv-star .star { width: 15px; height: 15px; margin-right: 5px; vertical-align: 0; }
 .dv-pick button.fav { border-color: var(--fav); background: var(--fav-tint); }
 .dv-pick button.fav span { display: inline-flex; align-items: center; gap: 3px; }
