@@ -1170,3 +1170,14 @@ body.replaying .delay-btn { display: none; }
   .tb-btn { padding: 0 9px; }
 }
 .rp-note { color: var(--text-3); font-size: 12px; margin-top: 5px; }
+
+/* favourite driver: a gold star wherever they appear */
+.star { width: 12px; height: 12px; flex: none; color: var(--fav); vertical-align: -1px; }
+.mini-btn.fav-btn .star { color: var(--text-3); }
+.mini-btn.fav-btn:hover .star { color: var(--fav); }
+.mini-btn.fav-btn.on { background: var(--fav); color: var(--fav-ink); border-color: var(--fav); }
+.mini-btn.fav-btn.on .star { color: var(--fav-ink); }
+.dv-star .star { width: 15px; height: 15px; margin-right: 5px; vertical-align: 0; }
+.dv-pick button.fav { border-color: var(--fav); background: var(--fav-tint); }
+.dv-pick button.fav span { display: inline-flex; align-items: center; gap: 3px; }
+.toast.fav { border-left-color: var(--fav); background: var(--panel-3); font-weight: 600; }

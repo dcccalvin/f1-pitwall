@@ -5,6 +5,7 @@ import { rejoinEstimate, raceGaps } from '../racegaps.js';
 import { penalties, penaltyBadge } from '../penalties.js';
 import { investigations, STATUS_LABEL } from '../investigations.js';
 import { avatar, teamLogo, carImage, img } from '../media.js';
+import { isFavourite, STAR } from '../favourite.js';
 
 const COMP_COLOR = { SOFT: 'var(--tyre-soft)', MEDIUM: 'var(--tyre-medium)', HARD: 'var(--tyre-hard)', INTERMEDIATE: 'var(--tyre-inter)', WET: 'var(--tyre-wet)' };
 const list = (raw) => (Array.isArray(raw) ? raw : Object.values(raw || {})).filter(Boolean);
@@ -22,6 +23,12 @@ export class DriverPanel {
       else if (t.dataset.radio) store.playRadio?.(t.dataset.radio);
       else if (t.dataset.act === 'follow') { store.map?.setFollow(!store.map.follow); this.key = ''; store.dirty(); }
       else if (t.dataset.act === 'alerts') { store.setAlerts(!store.alerts); this.key = ''; store.dirty(); }
+      else if (t.dataset.act === 'fav') {
+        const num = store.selected, d = store.state.DriverList?.[num];
+        const was = isFavourite(store.fav, num, d?.Tla);
+        store.setFavourite(was ? null : num);
+        store.toast(was ? `${d?.Tla || num} is no longer your favourite` : `${d?.Tla || num} is your favourite driver: starred everywhere, in the top bar, and followed when a session starts`, was ? '' : 'fav');
+      }
       else if (t.dataset.act === 'clear') store.select(null);
       else if (t.dataset.num) store.select(t.dataset.num);
     });
@@ -104,7 +111,7 @@ export class DriverPanel {
       cases: investigations(s).filter((x) => x.cars.some((c) => c.num === String(num))).map((x) => [x.status, x.reason, x.where, x.decision, x.cars.map((c) => c.tla).join(' & ')]),
       penaltyItems: (pens[num]?.items || []).map((x) => [x.kind, x.secs, x.served || '']),
       pid: d.PublicIdRight || d.HeadshotUrl || '', theme: document.body.dataset.theme,
-      follow: !!this.store.map?.follow, alerts: !!this.store.alerts,
+      follow: !!this.store.map?.follow, alerts: !!this.store.alerts, fav: isFavourite(this.store.fav, num, d.Tla),
     };
     const key = JSON.stringify(model);
     if (key === this.key) return;
@@ -178,9 +185,10 @@ export class DriverPanel {
         ${img(carImage(s.DriverList?.[m.num]), 'dv-car')}
         <div class="dv-pos">${esc(m.pos || '–')}</div>
         ${avatar(s.DriverList?.[m.num], 'av av-lg')}
-        <div class="dv-who"><b>${esc(m.tla || m.num)}${m.penalty ? ` <em class="d-pen">${esc(m.penalty)}</em>` : ''}</b><span>${esc(m.name || '')} · #${esc(m.num)} · ${img(teamLogo(s.DriverList?.[m.num]), 'dv-logo')}${esc(m.team || '')}</span></div>
+        <div class="dv-who"><b>${m.fav ? `<span class="dv-star" title="Your favourite driver">${STAR}</span>` : ''}${esc(m.tla || m.num)}${m.penalty ? ` <em class="d-pen">${esc(m.penalty)}</em>` : ''}</b><span>${esc(m.name || '')} · #${esc(m.num)} · ${img(teamLogo(s.DriverList?.[m.num]), 'dv-logo')}${esc(m.team || '')}</span></div>
         ${m.status ? `<span class="dv-status">${esc(m.status)}</span>` : ''}
         <div class="dv-actions">
+          <button class="mini-btn fav-btn${m.fav ? ' on' : ''}" data-act="fav" title="${m.fav ? 'Your favourite driver. Click to clear.' : 'Make this your favourite driver: starred everywhere, shown in the top bar, followed when a session starts, with alerts for them'}">${STAR}Favourite</button>
           <button class="mini-btn${m.follow ? ' on' : ''}" data-act="follow" title="Zoom the track map onto this driver">Follow on map</button>
           <button class="mini-btn${m.alerts ? ' on' : ''}" data-act="alerts" title="Pop-ups for this driver's pit stops, overtakes, fastest laps, penalties and radio">Alerts</button>
           <button class="icon-btn" data-act="clear" title="Stop following" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
@@ -219,12 +227,13 @@ export class DriverPanel {
   #empty(s) {
     const order = driverOrder(s);
     const dl = s.DriverList || {};
-    const key = `empty|${order.join()}`;
+    const fav = this.store.favNum?.();
+    const key = `empty|${order.join()}|${fav}`;
     if (key === this.key) return;
     this.key = key;
     this.root.innerHTML = order.length
       ? `<div class="dv-empty"><b>Pick a driver to follow</b><span>Or click one anywhere: timing tower, track map, battles, radio or moments.</span>
-          <div class="dv-pick">${order.map((n) => `<button data-pick="${esc(n)}" style="--tc:${teamColor(dl[n])}">${avatar(dl[n], 'av')}<span>${esc(dl[n]?.Tla || n)}</span></button>`).join('')}</div></div>`
+          <div class="dv-pick">${order.map((n) => `<button data-pick="${esc(n)}" class="${n === fav ? 'fav' : ''}" style="--tc:${teamColor(dl[n])}">${avatar(dl[n], 'av')}<span>${n === fav ? STAR : ''}${esc(dl[n]?.Tla || n)}</span></button>`).join('')}</div></div>`
       : '<div class="feed-empty">Waiting for a session…</div>';
   }
 }

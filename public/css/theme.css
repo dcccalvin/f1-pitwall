@@ -37,6 +37,11 @@
   --pit: #3d86ff;
   --seg-empty: #2a2a2e;
 
+  /* your favourite driver (a star, a tint) */
+  --fav: #f5b82e;
+  --fav-ink: #1c1300;
+  --fav-tint: rgba(245, 184, 46, 0.09);
+
   /* flags / track status */
   --flag-green: #2fd26c;
   --flag-yellow: #f2c200;
@@ -110,6 +115,9 @@ body[data-theme="paper"] {
   --yellow: #b88a00;
   --pit: #1f63e0;
   --seg-empty: #dedbd3;
+  --fav: #b7791f;
+  --fav-ink: #fffaf0;
+  --fav-tint: rgba(183, 121, 31, 0.10);
   --flag-yellow: #e0b000;
   --flag-chequered: #141414;
   --tyre-hard: #b9b6ad;
