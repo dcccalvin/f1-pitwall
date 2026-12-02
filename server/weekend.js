@@ -117,6 +117,17 @@ async function startWeather(lat, lon, startIso) {
 
 let cache = { at: 0, data: null };
 let meetingsCache = { at: 0, year: null, list: [] };
+const resultCache = new Map(); // session_key -> { at, rows }
+
+/** Final classification of a finished session: [{ num, pos, dnf, dns, dsq }]. Cached 30 min (5 min if it failed). */
+async function sessionResult(key) {
+  const c = resultCache.get(key);
+  if (c && Date.now() - c.at < (c.rows ? 30 : 5) * 60000) return c.rows;
+  const raw = await json(`https://api.openf1.org/v1/session_result?session_key=${key}`).catch(() => null);
+  const rows = Array.isArray(raw) ? raw.map((r) => ({ num: String(r.driver_number), pos: r.position ?? null, dnf: !!r.dnf, dns: !!r.dns, dsq: !!r.dsq })) : null;
+  resultCache.set(key, { at: Date.now(), rows });
+  return rows;
+}
 
 /** The meeting under way, or the next one (this season, then next season). Cached 6 h. */
 async function nextMeeting(now) {
@@ -137,7 +148,7 @@ export async function nextUp(schedule, { force = false, state = null } = {}) {
   // Keep a good answer 4 minutes; one with errors only 30 s, so it heals quickly.
   if (!force && cache.data && Date.now() - cache.at < (cache.data.errors.length ? 30000 : 4 * 60000)) return cache.data;
   const now = Date.now();
-  const out = { generated: now, next: null, meeting: null, grid: null, weather: null, errors: [] };
+  const out = { generated: now, next: null, meeting: null, grid: null, weather: null, weekend: [], errors: [] };
 
   let sessions = [], meeting = null;
   try {
@@ -161,6 +172,12 @@ export async function nextUp(schedule, { force = false, state = null } = {}) {
     const s = (schedule?.sessions || []).find((x) => Date.parse(x.start) > now - 2 * 3600e3);
     if (s) out.next = { name: s.name, type: s.name, start: s.start, race: s.race };
     if (s) out.meeting = { name: s.race };
+  }
+
+  // This weekend's finished sessions and where everyone placed (for your favourite's card).
+  for (const s of sessions.filter((x) => Date.parse(x.date_end) < now && !x.is_cancelled)) {
+    const rows = await sessionResult(s.session_key);
+    if (rows?.length) out.weekend.push({ name: s.session_name, type: s.session_type, key: s.session_key, results: rows });
   }
 
   // Before a race or sprint: the grid.
