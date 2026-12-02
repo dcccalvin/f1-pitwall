@@ -8,7 +8,7 @@ import { avatar } from '../media.js';
 import { penalties } from '../penalties.js';
 import { investigations, STATUS_LABEL } from '../investigations.js';
 import { raceGaps } from '../racegaps.js';
-import { STAR } from '../favourite.js';
+import { STAR, isFavourite } from '../favourite.js';
 import { ord, liveStandings } from '../championship.js';
 
 const SHORT = { 'Practice 1': 'FP1', 'Practice 2': 'FP2', 'Practice 3': 'FP3', Qualifying: 'Quali', 'Sprint Qualifying': 'SQ', 'Sprint Shootout': 'SQ', Sprint: 'Sprint', Race: 'Race' };
@@ -189,8 +189,9 @@ export class NextUp {
       const chg = r.change > 0 ? `<span class="nu-chg up" title="Qualified P${r.quali}">▲${r.change}</span>`
         : r.change < 0 ? `<span class="nu-chg down" title="Qualified P${r.quali}">▼${-r.change}</span>` : '<span class="nu-chg">–</span>';
       const stint = raceState ? currentStint(s, r.num) : null; // starting tyre, once the race session is live
-      return `<div class="nu-slot ${r.pos % 2 ? 'gl' : 'gr'}${sel === r.num ? ' mine' : ''}${pen ? ' pen' : ''}" data-select="${esc(r.num)}" style="--tc:#${esc(d.TeamColour || '777')}" title="${esc(d.FullName || d.Tla || '')}${r.quali ? ` · qualified P${r.quali}` : ''}${r.reason?.text ? ` · ${r.reason.text}` : ''}">
-        <span class="nu-pos">${r.pos}</span>${avatar(d, 'av')}<span class="nu-who"><b>${esc(d.Tla || r.num)}</b><small>${esc(d.TeamName || '')}</small></span>
+      const fav = isFavourite(this.store.fav, r.num, d.Tla);
+      return `<div class="nu-slot ${r.pos % 2 ? 'gl' : 'gr'}${sel === r.num ? ' mine' : ''}${fav ? ' fav' : ''}${pen ? ' pen' : ''}" data-select="${esc(r.num)}" style="--tc:#${esc(d.TeamColour || '777')}" title="${esc(d.FullName || d.Tla || '')}${r.quali ? ` · qualified P${r.quali}` : ''}${r.reason?.text ? ` · ${r.reason.text}` : ''}">
+        <span class="nu-pos">${r.pos}</span>${avatar(d, 'av')}<span class="nu-who"><b>${fav ? STAR : ''}${esc(d.Tla || r.num)}</b><small>${esc(d.TeamName || '')}</small></span>
         ${stint?.Compound ? `<span class="tyre ${esc(stint.Compound)}" title="Starting tyre: ${esc(stint.Compound.toLowerCase())}">${esc(compoundLetter(stint.Compound))}</span>` : ''}${chg}</div>`;
     }).join('');
     const moved = g.rows.filter((r) => r.reason && !r.reason.inherited && r.change !== 0 || r.change < 0);
