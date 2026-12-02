@@ -9,7 +9,7 @@ import { penalties } from '../penalties.js';
 import { investigations, STATUS_LABEL } from '../investigations.js';
 import { raceGaps } from '../racegaps.js';
 import { STAR } from '../favourite.js';
-import { ord } from '../championship.js';
+import { ord, liveStandings } from '../championship.js';
 
 const SHORT = { 'Practice 1': 'FP1', 'Practice 2': 'FP2', 'Practice 3': 'FP3', Qualifying: 'Quali', 'Sprint Qualifying': 'SQ', 'Sprint Shootout': 'SQ', Sprint: 'Sprint', Race: 'Race' };
 
@@ -247,7 +247,8 @@ export class NextUp {
         return (gaps[a] ?? 1e9) + owed[a] - ((gaps[b] ?? 1e9) + owed[b]);
       });
     }
-    const key = `res|${finalOrder.join(',')}|${order.map((n) => lines[n]?.GapToLeader).join(',')}|${cases.length}|${this.store.selected}|${document.body.dataset.theme}`;
+    const favNum = this.store.favNum();
+    const key = `res|${finalOrder.join(',')}|${order.map((n) => lines[n]?.GapToLeader).join(',')}|${cases.length}|${this.store.selected}|${document.body.dataset.theme}|${favNum}|${this.store.standings?.generated}`;
     if (key === this.drawn) return;
     this.drawn = key;
     el.classList.add('hub');
@@ -264,7 +265,7 @@ export class NextUp {
     };
     const podium = finalOrder.slice(0, 3).map((n, i) => {
       const d = who(n);
-      return `<div class="rs-pod p${i + 1}" data-select="${esc(n)}" style="--tc:${teamColor(d)}">
+      return `<div class="rs-pod p${i + 1}${n === favNum ? ' fav' : ''}" data-select="${esc(n)}" style="--tc:${teamColor(d)}">
         <span class="rs-place">${i + 1}</span>${avatar(d, 'av')}<b>${esc(d.Tla || n)}</b><small>${esc(d.TeamName || '')}</small><em>${esc(gapText(n))}</em></div>`;
     });
     const rows = finalOrder.map((n, i) => {
@@ -276,11 +277,27 @@ export class NextUp {
       const chg = moved > 0 ? `<span class="nu-chg up">▲${moved}</span>` : moved < 0 ? `<span class="nu-chg down">▼${-moved}</span>` : '<span class="nu-chg">–</span>';
       const pen = owed[n] ? `<span class="d-pen" title="${official ? 'Time penalty, already in the official order' : 'Time penalty not served: added to the order here'}">+${owed[n]}s</span>` : '';
       const open = cases.some((x) => x.cars.some((c) => c.num === n)) ? '<span class="d-inv after" title="Still with the stewards">INV</span>' : '';
-      return `<div class="rs-row${this.store.selected === n ? ' mine' : ''}${l.Retired || l.Stopped ? ' out' : ''}" data-select="${esc(n)}" style="--tc:${teamColor(d)}">
-        <span class="rs-pos">${l.Retired || l.Stopped ? '–' : pos}</span>${avatar(d, 'av av-sm')}<b>${esc(d.Tla || n)}</b><span class="rs-team">${esc(d.TeamName || '')}</span><span class="rs-tags">${pen}${open}</span>
+      return `<div class="rs-row${this.store.selected === n ? ' mine' : ''}${n === favNum ? ' fav' : ''}${l.Retired || l.Stopped ? ' out' : ''}" data-select="${esc(n)}" style="--tc:${teamColor(d)}">
+        <span class="rs-pos">${l.Retired || l.Stopped ? '–' : pos}</span>${avatar(d, 'av av-sm')}<b>${n === favNum ? STAR : ''}${esc(d.Tla || n)}</b><span class="rs-team">${esc(d.TeamName || '')}</span><span class="rs-tags">${pen}${open}</span>
         <span class="rs-grid">${grid ? `P${grid}` : ''}</span>${chg}<span class="rs-gap">${esc(gapText(n))}</span>
         <span class="rs-stops">${esc(l.NumberOfPitStops ?? '')}</span><span class="rs-best${fl?.n === n ? ' purple' : ''}">${esc(l.BestLapTime?.Value || '')}</span></div>`;
     }).join('');
+    // Your favourite's race in one line: result, places from the grid, stops, best lap, points.
+    let favLine = '';
+    if (favNum && lines[favNum]) {
+      const l = lines[favNum];
+      const d = who(favNum);
+      const pos = finalOrder.indexOf(favNum) + 1;
+      const grid = Number(app[favNum]?.GridPos) || null;
+      const out = l.Retired || l.Stopped;
+      const bits = [out ? `${esc(d.Tla || favNum)} retired${l.NumberOfLaps ? ` after ${esc(l.NumberOfLaps)} laps` : ''}` : `${esc(d.Tla || favNum)} finished <b>P${pos}</b>`];
+      if (grid) bits.push(`started P${grid}${!out && grid !== pos ? ` (${grid > pos ? `up ${grid - pos}` : `down ${pos - grid}`})` : ''}`);
+      if (l.NumberOfPitStops != null) bits.push(`${esc(l.NumberOfPitStops)} stop${Number(l.NumberOfPitStops) === 1 ? '' : 's'}`);
+      if (l.BestLapTime?.Value) bits.push(`best lap ${esc(l.BestLapTime.Value)}${fl?.n === favNum ? ' (fastest)' : ''}`);
+      const ch = liveStandings(s, this.store.standings, this.store.schedule)?.rows.get(d.Tla);
+      if (ch) bits.push(`+${ch.add} pts → ${ord(ch.newPos)} in the championship (${ch.now} pts)`);
+      favLine = `<p class="rs-fav" data-select="${esc(favNum)}">${STAR}<span>${bits.join(' · ')}</span></p>`;
+    }
     const changed = addOwed ? finalOrder.map((n, i) => ({ n, from: order.indexOf(n) + 1, to: i + 1 })).filter((x) => x.from !== x.to) : [];
     const name = s.SessionInfo?.Meeting?.Name || '';
     el.innerHTML = `<div class="nu rs">
@@ -288,6 +305,7 @@ export class NextUp {
         <div class="nu-title">${esc(name)}${name ? ' · ' : ''}<b>${esc(s.SessionInfo?.Name || 'Race')}</b>${s.LapCount?.TotalLaps ? ` · ${esc(s.LapCount.TotalLaps)} laps` : ''}</div></div>
         <button class="btn" data-hub="show">Show timing</button></div>
       <div class="rs-podium">${[podium[1], podium[0], podium[2]].filter(Boolean).join('')}</div>
+      ${favLine}
       ${fl ? `<p class="rs-fl"><span class="rs-flag">Fastest lap</span> <b data-select="${esc(fl.n)}">${esc(who(fl.n).Tla || fl.n)}</b> ${esc(fl.v)}${fl.lap ? ` · lap ${esc(fl.lap)}` : ''}</p>` : ''}
       ${changed.length ? `<p class="nu-note">Time penalties added: ${changed.map((x) => `${esc(who(x.n).Tla || x.n)} P${x.from} → P${x.to}`).join(', ')}.</p>` : ''}
       <div class="rs-table"><div class="rs-row rs-th"><span class="rs-pos">Pos</span><span></span><b>Driver</b><span class="rs-team"></span><span class="rs-tags"></span><span class="rs-grid">Grid</span><span class="nu-chg">+/−</span><span class="rs-gap">Gap</span><span class="rs-stops">Stops</span><span class="rs-best">Best lap</span></div>${rows}</div>
