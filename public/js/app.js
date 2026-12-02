@@ -21,6 +21,7 @@ import { DriverSheet } from './views/sheet.js';
 import { Settings } from './views/settings.js';
 import { Replays, ReplayBar } from './views/replay.js';
 import { NextUp } from './views/nextup.js';
+import { Standings } from './views/standings.js';
 import { loadFavourite, saveFavourite, favouriteFrom, favouriteNum } from './favourite.js';
 
 const dirty = new Set(['*']);
@@ -168,10 +169,11 @@ const replayBar = new ReplayBar(store);
 const nextUp = new NextUp(store);
 new Replays(store);
 const pace = new Pace(store);
+const standingsView = new Standings(store);
 new Settings(store);
 const layout = new Layout(store);
 
-const views = [header, tower, map, rc, radio, strategy, telemetry, battles, moments, radar, driverPanel, pace, sheet, replayBar, nextUp];
+const views = [header, tower, map, rc, radio, strategy, telemetry, battles, moments, radar, driverPanel, pace, standingsView, sheet, replayBar, nextUp];
 store.selected = localStorage.getItem('selected') || null;
 
 // Click a driver anywhere to follow them; double-click to open the Driver panel.
