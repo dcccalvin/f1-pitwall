@@ -8,6 +8,16 @@ where node >nul 2>nul || (echo Node.js is not installed. Get it from https://nod
 rem Installs anything new after an update (takes a few seconds when nothing changed).
 echo Checking dependencies...
 call npm install --omit=dev --no-audit --no-fund --loglevel=error || (pause & exit /b 1)
-if not defined PW_BG start "" http://localhost:3000
+if defined PW_BG goto background
+start "" http://localhost:3000
 node server/index.js %*
-if not defined PW_BG pause
+pause
+exit /b
+
+:background
+rem Started by the session schedule: write the log to a file, not this window. A click in a
+rem console window pauses any program writing to it (Windows QuickEdit), which would freeze
+rem the timing; with nothing written here, a stray click is harmless.
+if not exist logs mkdir logs
+echo Pit Wall is running. Its log is in %~dp0logs\pitwall.log
+node server/index.js %* >> logs\pitwall.log 2>&1
