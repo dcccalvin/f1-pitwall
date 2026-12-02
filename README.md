@@ -264,6 +264,8 @@ Pit Wall only records while it's running. While a live session is on (from an ho
 
 Leave the laptop plugged in and asleep (not shut down), with "Allow wake timers" on in the power plan. If Pit Wall wasn't running during a session, the Replays list still keeps its final result, marked "final result only".
 
+A scheduled start runs without a browser window and writes its log to `logs\pitwall.log` instead of the console window, so a stray click in that window (which pauses whatever writes to it) can't freeze the timing. Settings → About says whether the laptop is being kept awake right now.
+
 ## Match your TV
 
 Your TV or stream is behind real time, so the data arrives first. Use **Delay** in the top bar:
@@ -296,7 +298,7 @@ Radio transcription downloads its speech model (about 250 MB) the first time, us
 
 Pit Wall is a small Node.js server and a web page with no build step. The server connects to F1's live timing feed, keeps a few minutes of history so every screen can watch with its own delay, records each session, and serves the dashboard to the laptop and phones over your Wi-Fi.
 
-If the internet drops, a bar says so and Pit Wall reconnects by itself as soon as it can; a connection attempt that hangs is dropped after 20 seconds and tried again.
+If the internet drops, a bar says so and Pit Wall reconnects by itself as soon as it can; a connection attempt that hangs is dropped after 20 seconds and tried again. If the laptop pauses Pit Wall (a short sleep, a busy moment), it notices when it wakes, fetches a fresh state from F1 straight away, tells every screen, and writes the pause into the recording so a replay can explain a gap.
 
 | Data | Source |
 | --- | --- |
