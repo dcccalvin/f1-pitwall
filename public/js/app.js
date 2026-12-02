@@ -1,6 +1,6 @@
 // Pit Wall front end: one websocket, one state object, views that redraw on change.
 import { applyMessage } from './merge.js';
-import { parseLap, esc, fmtClock, sessionPhase } from './format.js';
+import { parseLap, esc, fmtClock, sessionPhase, sessionOver } from './format.js';
 import { EstimatedTracker, GpsTracker } from './tracker.js';
 import { Layout, WIDGETS, PRESETS } from './layout.js';
 import { Header } from './views/header.js';
@@ -297,7 +297,8 @@ function followFavourite() {
   localStorage.setItem('favFollowed', key);
   if (store.selected === num) return;
   store.select(num, { toggle: false, quiet: true });
-  store.toast(`Following ${store.state.DriverList?.[num]?.Tla || num}, your favourite`, 'fav');
+  // Say so only for a session that's on (not an old one the feed re-sends between sessions).
+  if (!(store.status?.mode === 'live' && sessionOver(store.state, store.dataNow()))) store.toast(`Following ${store.state.DriverList?.[num]?.Tla || num}, your favourite`, 'fav');
 }
 
 function onMsgs(msgs) {

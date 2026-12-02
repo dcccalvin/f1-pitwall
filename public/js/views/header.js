@@ -1,6 +1,7 @@
 // Top bar: event, track status, lap / clock, weather, delay control, connection.
 import { esc, trackState, sessionKind, sessionPhase, restartInfo, parseClock, fmtClock, driverOrder, sessionStartUtc, startProcedure, sessionOver, nextPart, announcedSinceFlag } from '../format.js';
 import { crossover, paceShift } from '../crossover.js';
+import { ord } from '../championship.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -193,7 +194,7 @@ export class Header {
       chip.style.setProperty('--tc', `#${(fav.colour || '777').replace('#', '')}`);
       chip.title = `Your favourite: ${fav.name || fav.tla} · ${champ.points} points, ${champ.wins} win${champ.wins === 1 ? '' : 's'} after round ${this.store.standings.round} · click for their weekend`;
       set('fav-tla', fav.tla);
-      set('fav-pos', `P${champ.pos}`);
+      set('fav-pos', ord(champ.pos));
       set('fav-sub', `${champ.points} pts`);
       return;
     }
