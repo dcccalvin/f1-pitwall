@@ -133,7 +133,9 @@ export class DriverPanel {
       const pl = this.store.circuit?.pitLoss;
       if (!pl || l.InPit || l.Retired) return null;
       const ts = trackState(s).key;
-      const loss = Number(ts === 'sc' ? pl.sc : ts.startsWith('vsc') ? pl.vsc : pl.normal);
+      // Cheap stops only while the VSC is fully on: once it's ending, racing resumes before the
+      // car is out of the pit lane (Qatar 2026: Norris and Hadjar lost a full stop on lap 11).
+      const loss = Number(ts === 'sc' ? pl.sc : ts === 'vsc' ? pl.vsc : pl.normal);
       // An unserved time penalty is served stationary at the next stop: it adds to the loss.
       const owed = pens[num]?.pending || 0;
       const est = rejoinEstimate(s, num, loss, owed);
@@ -159,7 +161,7 @@ export class DriverPanel {
         }
         finish = ` · if it ended now with penalties applied: P${p2}`;
       }
-      const under = ts === 'sc' ? ' under the safety car' : ts.startsWith('vsc') ? ' under the VSC' : '';
+      const under = ts === 'sc' ? ' under the safety car' : ts === 'vsc' ? ' under the VSC' : ts === 'vsc-ending' ? ' (VSC ending: a full stop)' : '';
       const note = `Pit loss ${loss.toFixed(1)} s${under}${owed ? ` + ${owed} s penalty served at the stop` : ''} · estimate${finish}`;
       return { kind: 'race', text: parts.join(' · '), note };
     }
