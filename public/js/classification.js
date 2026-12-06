@@ -7,7 +7,7 @@
 // Plain functions, no DOM: tools/check-standings.mjs runs them against recordings.
 import { penalties } from './penalties.js';
 import { raceGaps } from './racegaps.js';
-import { driverOrder, sessionPhase } from './format.js';
+import { driverOrder, sessionPhase, sessionStartUtc } from './format.js';
 
 /**
  * What a decision does to a race result, from its wording (an FIA "Decision" line or a race
@@ -80,6 +80,19 @@ export function afterFeed(decisions, texts, session = 'Race') {
     out.push(d);
   }
   return out;
+}
+
+/**
+ * Which FIA document settled a stewards' case from this session (investigations.js:
+ * { cars: [{ num }] }): a function from the case to its latest decision, or undefined while
+ * it is still open. Only once the flag is out, for this event, and published after the start.
+ */
+export function settledBy(state, stewards) {
+  const info = state?.SessionInfo;
+  const began = sessionStartUtc(info) || 0;
+  const docs = sessionPhase(state) === 'finished' && stewards && sameEvent(stewards.event, info?.Meeting?.Name)
+    ? (stewards.decisions || []).filter((d) => Date.parse(d.published) >= began && (!sessionGroup(d.session) || sessionGroup(d.session) === sessionGroup(info?.Name))) : [];
+  return (x) => docs.filter((d) => x.cars.some((c) => c.num === d.car)).sort((a, b) => b.doc - a.doc)[0];
 }
 
 /**

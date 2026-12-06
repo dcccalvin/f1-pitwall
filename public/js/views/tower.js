@@ -3,6 +3,7 @@
 import { esc, teamColor, sessionKind, segClass, driverOrder, currentStint, compoundLetter, parseLap } from '../format.js';
 import { penalties, penaltyBadge } from '../penalties.js';
 import { investigations, openByCar, STATUS_LABEL } from '../investigations.js';
+import { settledBy } from '../classification.js';
 import { avatar } from '../media.js';
 import { STAR } from '../favourite.js';
 import { trackLimits, deletionFor, describe, onFinalWarning } from '../tracklimits.js';
@@ -179,8 +180,10 @@ export class Tower {
     const advance = kind === 'quali' && part < 3 ? (Number(entries?.[part]) || (part === 1 ? (total >= 22 ? 16 : 15) : 10)) : null;
 
     const pens = kind === 'race' ? penalties(s, this.store.history) : {};
-    // Stewards' cases still open (under investigation now, or after the session).
+    // Stewards' cases still open (under investigation now, or after the session), less the
+    // ones the FIA's documents have settled since the feed closed.
     const inv = openByCar(investigations(s));
+    const settled = settledBy(s, this.store.standings?.stewards);
     // Deleted laps and black-and-white flags, from race control.
     const tl = trackLimits(s);
     const favNum = this.store.favNum?.();
@@ -231,7 +234,7 @@ export class Tower {
       if (r.cache.avKey !== (d.PublicIdRight || d.HeadshotUrl)) { r.cache.avKey = d.PublicIdRight || d.HeadshotUrl; r.av.innerHTML = avatar(d, 'av'); }
       const pb = penaltyBadge(pens[num]);
       if (r.cache.pen !== pb) { r.cache.pen = pb; r.pen.hidden = !pb; r.pen.textContent = pb; }
-      const cases = (inv[num] || []).filter((x) => x.status !== 'noted');
+      const cases = (inv[num] || []).filter((x) => x.status !== 'noted' && !settled(x));
       const invTip = cases.map((x) => `${STATUS_LABEL[x.status]}: ${x.reason || 'incident'}${x.where ? ` (${x.where.toLowerCase()})` : ''}`).join('\n');
       if (r.cache.inv !== invTip) { r.cache.inv = invTip; r.inv.hidden = !cases.length; r.inv.title = invTip; r.inv.classList.toggle('after', cases.length > 0 && cases.every((x) => x.status === 'after')); }
       // On the final warning for track limits: one more and it goes to the stewards.

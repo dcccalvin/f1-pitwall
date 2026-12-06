@@ -7,6 +7,7 @@ import { investigations, STATUS_LABEL } from '../investigations.js';
 import { avatar, teamLogo, carImage, img } from '../media.js';
 import { isFavourite, STAR } from '../favourite.js';
 import { liveStandings, ord } from '../championship.js';
+import { settledBy } from '../classification.js';
 import { trackLimits, deletionFor, describe, onFinalWarning } from '../tracklimits.js';
 
 const COMP_COLOR = { SOFT: 'var(--tyre-soft)', MEDIUM: 'var(--tyre-medium)', HARD: 'var(--tyre-hard)', INTERMEDIATE: 'var(--tyre-inter)', WET: 'var(--tyre-wet)' };
@@ -93,6 +94,7 @@ export class DriverPanel {
     const clips = list(s.TeamRadio?.Captures).filter((c) => String(c.RacingNumber) === String(num)).slice(-6).reverse();
 
     const pens = penalties(s, this.store.history);
+    const settled = settledBy(s, this.store.standings?.stewards);
     const grid = Number(s.TimingAppData?.Lines?.[num]?.GridPos);
     const gained = kind === 'race' && grid ? grid - Number(l.Position) : null;
     const status = l.Retired ? 'Retired' : l.Stopped ? 'Stopped' : l.KnockedOut ? `Out in Q${part - 1 || 1}` : l.InPit ? 'In the pits' : l.PitOut ? 'Out lap' : '';
@@ -113,7 +115,12 @@ export class DriverPanel {
       clips: clips.map((c) => [c.Path, c.Utc]),
       context: this.#context(s, kind, num, l, part, order, bestLap, kind === 'race' ? pens : {}),
       penalty: penaltyBadge(pens[num]),
-      cases: investigations(s).filter((x) => x.cars.some((c) => c.num === String(num))).map((x) => [x.status, x.reason, x.where, x.decision, x.cars.map((c) => c.tla).join(' & ')]),
+      // A case left for after the session is settled by the FIA's document once it is out.
+      cases: investigations(s).filter((x) => x.cars.some((c) => c.num === String(num))).map((x) => {
+        const doc = settled(x);
+        return doc ? [doc.penalty ? 'penalty' : 'cleared', x.reason, x.where, `${(doc.decision || 'Decided').replace(/\.$/, '')}, FIA document ${doc.doc}`, x.cars.map((c) => c.tla).join(' & ')]
+          : [x.status, x.reason, x.where, x.decision, x.cars.map((c) => c.tla).join(' & ')];
+      }),
       penaltyItems: (pens[num]?.items || []).map((x) => [x.kind, x.secs, x.served || '']),
       pid: d.PublicIdRight || d.HeadshotUrl || '', theme: document.body.dataset.theme,
       follow: !!this.store.map?.follow, alerts: !!this.store.alerts, fav: isFavourite(this.store.fav, num, d.Tla),
