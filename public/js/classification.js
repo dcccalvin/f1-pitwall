@@ -29,6 +29,20 @@ const plain = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').to
 /** "São Paulo Grand Prix" and "Sao Paulo Grand Prix" are the same event. */
 export const sameEvent = (a, b) => !!a && !!b && plain(a) === plain(b);
 
+/**
+ * Which session a document's "Session" line is about, as one of practice, qualifying,
+ * sprint qualifying, sprint or race. The reconnaissance and formation laps belong to the
+ * race (Abu Dhabi 2026: car 51's practice start, "Reconnaissance Laps"). Null if unknown.
+ */
+export function sessionGroup(name) {
+  const n = String(name || '');
+  if (!n.trim()) return null;
+  const sprint = /sprint/i.test(n);
+  if (/qualifying|shootout/i.test(n)) return sprint ? 'sprint qualifying' : 'qualifying';
+  if (/practice|\bFP\d/i.test(n)) return 'practice';
+  return sprint ? 'sprint' : 'race';
+}
+
 /** The race control messages' text. */
 export function rcTexts(state) {
   const raw = state?.RaceControlMessages?.Messages;
@@ -59,7 +73,7 @@ export function afterFeed(decisions, texts, session = 'Race') {
   const told = announced(texts);
   const out = [];
   for (const d of [...(decisions || [])].sort((a, b) => a.doc - b.doc)) {
-    if (!d?.penalty || plain(d.session) !== plain(session)) continue;
+    if (!d?.penalty || !sessionGroup(d.session) || sessionGroup(d.session) !== sessionGroup(session)) continue;
     const list = told[d.car] || [];
     const i = list.findIndex((k) => k.kind === d.penalty.kind && (k.kind !== 'time' || k.secs === d.penalty.secs));
     if (i >= 0) { list.splice(i, 1); continue; }
