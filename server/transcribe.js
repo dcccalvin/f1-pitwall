@@ -6,9 +6,19 @@
 // Clips are transcribed once, newest first, and saved in cache/transcripts.json.
 // Each result has the text plus timed chunks, so screens can show the words as
 // they are spoken.
+//
+// The model itself runs in its own process (transcribe-worker.js) at a lower priority:
+// a clip keeps the CPU busy for seconds, and in the server's own process that froze the
+// live timing for 10-40 s at a time (Abu Dhabi 2026: 16 freezes during the race).
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { fork } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { fileURLToPath } from 'node:url';
+
+const WORKER = path.join(path.dirname(fileURLToPath(import.meta.url)), 'transcribe-worker.js');
+const CLIP_TIMEOUT_MS = 3 * 60000; // a clip that takes longer than this: restart the model
 
 // Things Whisper "hears" in engine noise or silence; not speech.
 const NOT_SPEECH = /^\s*([[(][^\])]*[\])]|thank you\.?|thanks for watching!?|you|\.+|bye\.?)\s*$/i;
@@ -16,26 +26,6 @@ const NOT_SPEECH = /^\s*([[(][^\])]*[\])]|thank you\.?|thanks for watching!?|you
 function clean(text) {
   const t = String(text || '').replace(/\s*[[(](?:music|engine|noise|static|silence|blank_audio|inaudible|beep|radio)[^\])]*[\])]\s*/gi, ' ').replace(/\s+/g, ' ').trim();
   return NOT_SPEECH.test(t) ? '' : t;
-}
-
-/** MP3 bytes -> 16 kHz mono samples, which is what Whisper wants. A fresh decoder per clip
- * (re-using one with reset() makes mpg123 error out and eat memory). */
-async function toPcm16k(MPEGDecoder, buf) {
-  const decoder = new MPEGDecoder();
-  await decoder.ready;
-  let r;
-  try { r = decoder.decode(new Uint8Array(buf)); } finally { decoder.free(); }
-  if (!r.samplesDecoded) throw new Error('could not decode the clip');
-  const L = r.channelData[0], R = r.channelData[1] || L;
-  const ratio = r.sampleRate / 16000;
-  const out = new Float32Array(Math.floor(L.length / ratio));
-  for (let i = 0; i < out.length; i++) { // average each 16 kHz step's samples: a simple low-pass + resample
-    const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio));
-    let s = 0;
-    for (let k = a; k < b; k++) s += (L[k] + R[k]) / 2;
-    out[i] = s / (b - a);
-  }
-  return out;
 }
 
 export class Transcriber extends EventEmitter {
@@ -78,16 +68,50 @@ export class Transcriber extends EventEmitter {
     this.#pump();
   }
 
+  /** Start the model's process and load the model (once; again after it was unloaded or stopped). */
   async #load() {
-    if (this.asr) return this.asr;
+    if (this.proc) return this.proc;
     this.state = 'loading';
     this.detail = fs.existsSync(path.join(this.cacheDir, 'models')) ? 'Loading the speech model' : 'Downloading the speech model (first time only)';
     this.emit('status', this.status());
-    let tf, mpg;
+    const w = fork(WORKER, [], { serialization: 'advanced', stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+    // Below the server, so the live timing and the screens always come first.
+    try { os.setPriority(w.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* not allowed: fine */ }
+    const proc = { w, pending: new Map(), seq: 0 }; // pending: clip id -> { ok, fail, timer }
+    let readyWait = null;
+    const gone = (why) => {
+      if (this.proc === proc) this.proc = null;
+      for (const p of proc.pending.values()) { clearTimeout(p.timer); p.fail(new Error(why)); }
+      proc.pending.clear();
+      readyWait?.fail(new Error(why));
+    };
+    w.on('exit', (code) => gone(`the speech model stopped (exit code ${code})`));
+    w.on('error', (e) => gone(`the speech model: ${e.message}`));
+    w.on('message', (m) => {
+      if (m?.type === 'ready') readyWait?.ok(m);
+      else if (m?.type === 'failed') { if (m.missing) readyWait?.ok(m); else readyWait?.fail(new Error(m.error)); }
+      else if (m?.type === 'result' || m?.type === 'error') {
+        const p = proc.pending.get(m.id);
+        if (!p) return;
+        proc.pending.delete(m.id);
+        clearTimeout(p.timer);
+        if (m.type === 'result') p.ok(m); else p.fail(new Error(m.error));
+      }
+    });
+    let ready;
     try {
-      tf = await import('@huggingface/transformers');
-      mpg = await import('mpg123-decoder');
-    } catch {
+      ready = await new Promise((ok, fail) => {
+        readyWait = { ok, fail };
+        w.send({ type: 'load', model: this.model, dtype: this.dtype, modelsDir: path.join(this.cacheDir, 'models') });
+      });
+    } catch (e) {
+      w.kill();
+      throw e;
+    } finally {
+      readyWait = null;
+    }
+    if (ready.type === 'failed') { // the packages aren't installed
+      w.kill();
       this.state = 'unavailable';
       this.detail = 'Speech model not installed: run "npm install" in the Pit Wall folder';
       this.queue = [];
@@ -95,15 +119,28 @@ export class Transcriber extends EventEmitter {
       this.emit('status', this.status());
       return null;
     }
-    tf.env.cacheDir = path.join(this.cacheDir, 'models');
-    this.MPEGDecoder = mpg.MPEGDecoder;
-    const t = Date.now();
-    this.asr = await tf.pipeline('automatic-speech-recognition', this.model, { dtype: this.dtype, device: 'cpu' });
-    this.log.log?.(`[radio] speech model ready (${this.model}, ${Math.round((Date.now() - t) / 1000)}s)`);
+    this.proc = proc;
+    this.log.log?.(`[radio] speech model ready (${this.model}, ${Math.round(ready.ms / 1000)}s, in its own process)`);
     this.state = 'ready';
     this.detail = '';
     this.emit('status', this.status());
-    return this.asr;
+    return proc;
+  }
+
+  /** One clip through the model's process: { text, chunks, secs, took }. */
+  #run(proc, mp3) {
+    const id = ++proc.seq;
+    return new Promise((ok, fail) => {
+      const timer = setTimeout(() => {
+        // Stuck: stop that process (failing this clip); the next clip starts a fresh one.
+        proc.pending.delete(id);
+        fail(new Error(`no answer in ${CLIP_TIMEOUT_MS / 60000} minutes; restarting the speech model`));
+        if (this.proc === proc) this.proc = null;
+        proc.w.kill();
+      }, CLIP_TIMEOUT_MS);
+      proc.pending.set(id, { ok, fail, timer });
+      proc.w.send({ type: 'clip', id, mp3 });
+    });
   }
 
   async #pump() {
@@ -112,25 +149,23 @@ export class Transcriber extends EventEmitter {
     clearTimeout(this.idleTimer);
     try {
       while (this.queue.length) {
-        const asr = await this.#load().catch((e) => {
+        const proc = await this.#load().catch((e) => {
           this.state = 'unavailable';
           this.detail = `Speech model failed to load: ${e.message}`;
           this.log.warn?.(`[radio] ${this.detail}`);
           this.emit('status', this.status());
           return null;
         });
-        if (!asr) { this.queue = []; break; }
+        if (!proc) { this.queue = []; break; }
         const clip = this.current = this.queue.shift();
         this.state = 'working';
         try {
-          const audio = await toPcm16k(this.MPEGDecoder, await this.getClip(clip));
-          const t = Date.now();
-          const r = await asr(audio, { return_timestamps: true });
+          const r = await this.#run(proc, await this.getClip(clip));
           const entry = {
             text: clean(r.text),
-            chunks: (r.chunks || []).map((c) => ({ t: c.timestamp, text: clean(c.text) })).filter((c) => c.text),
-            secs: +(audio.length / 16000).toFixed(1),
-            took: Date.now() - t,
+            chunks: (r.chunks || []).map((c) => ({ t: c.t, text: clean(c.text) })).filter((c) => c.text),
+            secs: r.secs,
+            took: r.took,
             model: this.model.split('/').pop(),
           };
           this.done[clip] = entry;
@@ -143,17 +178,17 @@ export class Transcriber extends EventEmitter {
       }
     } finally {
       this.busy = false;
-      if (this.state === 'working') this.state = 'ready';
+      if (this.state === 'working') this.state = this.proc ? 'ready' : 'idle';
       this.emit('status', this.status());
       // Free the memory (~1 GB) when nothing has come in for a while; it reloads in seconds.
       this.idleTimer = setTimeout(() => this.#unload(), 20 * 60000);
     }
   }
 
-  async #unload() {
-    if (this.busy || !this.asr) return;
-    try { await this.asr.dispose?.(); } catch { /* ignore */ }
-    this.asr = null;
+  #unload() {
+    if (this.busy || !this.proc) return;
+    this.proc.w.kill();
+    this.proc = null;
     this.state = 'idle';
     this.emit('status', this.status());
   }
