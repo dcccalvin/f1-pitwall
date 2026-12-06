@@ -35,6 +35,9 @@ timestampLogs(); // logs\pitwall.log (start.cmd --background): every line says w
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
+// Your own podium pictures, one per driver by three-letter code (see public/js/mascot.js).
+const mascotDir = path.join(root, 'mascots');
+const MASCOT_FILE = /^([A-Za-z]{3})\.(png|jpe?g|gif|webp|svg)$/i;
 const cacheDir = path.join(root, 'cache');
 setStewardsCache(path.join(cacheDir, 'fia')); // the FIA decision documents' text, read once
 const recordingsDir = path.join(root, 'recordings');
@@ -276,7 +279,7 @@ function isLocal(req) {
   return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 
 function sendJson(res, code, body) {
   res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -389,6 +392,24 @@ const server = http.createServer(async (req, res) => {
       return res.end(text);
     }
     if (url.pathname === '/api/radio') return await radio(req, res, url.searchParams.get('path') || '');
+    if (url.pathname === '/api/mascots') {
+      // Your own podium pictures (mascots/VER.png and so on; the folder is not in git).
+      const out = {};
+      if (fs.existsSync(mascotDir)) {
+        for (const f of fs.readdirSync(mascotDir)) {
+          const m = MASCOT_FILE.exec(f);
+          if (m) out[m[1].toUpperCase()] = `/mascots/${encodeURIComponent(f)}?v=${Math.round(fs.statSync(path.join(mascotDir, f)).mtimeMs)}`;
+        }
+      }
+      return sendJson(res, 200, out);
+    }
+    if (url.pathname.startsWith('/mascots/')) {
+      const name = decodeURIComponent(url.pathname.slice('/mascots/'.length));
+      const file = path.join(mascotDir, name);
+      if (!MASCOT_FILE.test(name) || !fs.existsSync(file)) { res.writeHead(404); return res.end('Not found'); }
+      res.writeHead(200, { 'content-type': MIME[path.extname(name).toLowerCase()] || 'application/octet-stream', 'cache-control': 'max-age=86400' });
+      return fs.createReadStream(file).pipe(res);
+    }
     if (url.pathname === '/api/img') return await f1Image(res, url.searchParams.get('id') || '', url.searchParams.get('t') || 'face');
     if (url.pathname === '/api/token' && req.method === 'POST') {
       // Only from this computer, never from other devices on the network.
