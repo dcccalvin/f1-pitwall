@@ -7,6 +7,7 @@ import { investigations, STATUS_LABEL } from '../investigations.js';
 import { avatar, teamLogo, carImage, img } from '../media.js';
 import { isFavourite, STAR } from '../favourite.js';
 import { liveStandings, ord } from '../championship.js';
+import { settledBy } from '../classification.js';
 import { trackLimits, deletionFor, describe, onFinalWarning } from '../tracklimits.js';
 
 const COMP_COLOR = { SOFT: 'var(--tyre-soft)', MEDIUM: 'var(--tyre-medium)', HARD: 'var(--tyre-hard)', INTERMEDIATE: 'var(--tyre-inter)', WET: 'var(--tyre-wet)' };
@@ -93,6 +94,7 @@ export class DriverPanel {
     const clips = list(s.TeamRadio?.Captures).filter((c) => String(c.RacingNumber) === String(num)).slice(-6).reverse();
 
     const pens = penalties(s, this.store.history);
+    const settled = settledBy(s, this.store.standings?.stewards);
     const grid = Number(s.TimingAppData?.Lines?.[num]?.GridPos);
     const gained = kind === 'race' && grid ? grid - Number(l.Position) : null;
     const status = l.Retired ? 'Retired' : l.Stopped ? 'Stopped' : l.KnockedOut ? `Out in Q${part - 1 || 1}` : l.InPit ? 'In the pits' : l.PitOut ? 'Out lap' : '';
@@ -113,7 +115,12 @@ export class DriverPanel {
       clips: clips.map((c) => [c.Path, c.Utc]),
       context: this.#context(s, kind, num, l, part, order, bestLap, kind === 'race' ? pens : {}),
       penalty: penaltyBadge(pens[num]),
-      cases: investigations(s).filter((x) => x.cars.some((c) => c.num === String(num))).map((x) => [x.status, x.reason, x.where, x.decision, x.cars.map((c) => c.tla).join(' & ')]),
+      // A case left for after the session is settled by the FIA's document once it is out.
+      cases: investigations(s).filter((x) => x.cars.some((c) => c.num === String(num))).map((x) => {
+        const doc = settled(x);
+        return doc ? [doc.penalty ? 'penalty' : 'cleared', x.reason, x.where, `${(doc.decision || 'Decided').replace(/\.$/, '')}, FIA document ${doc.doc}`, x.cars.map((c) => c.tla).join(' & ')]
+          : [x.status, x.reason, x.where, x.decision, x.cars.map((c) => c.tla).join(' & ')];
+      }),
       penaltyItems: (pens[num]?.items || []).map((x) => [x.kind, x.secs, x.served || '']),
       pid: d.PublicIdRight || d.HeadshotUrl || '', theme: document.body.dataset.theme,
       follow: !!this.store.map?.follow, alerts: !!this.store.alerts, fav: isFavourite(this.store.fav, num, d.Tla),
@@ -129,10 +136,12 @@ export class DriverPanel {
   #champ(s, code) {
     const st = this.store.standings;
     if (!code || !st?.drivers?.length) return null;
-    const live = liveStandings(s, st, this.store.schedule)?.rows.get(code);
+    const all = liveStandings(s, st, this.store.schedule, { history: this.store.history, stewards: st.stewards });
+    const live = all?.rows.get(code);
     const base = st.drivers.find((x) => x.code === code);
-    if (live) return { pos: live.newPos, points: live.now, add: live.add, was: live.pos, wasPoints: live.points };
-    return base ? { pos: base.pos, points: base.points, wins: base.wins, round: st.round } : null;
+    if (live) return { pos: live.newPos, points: live.now, add: all.mode === 'corrected' ? live.delta : live.add, mode: all.mode, was: live.pos, wasPoints: live.points };
+    const fix = st.corrections?.find((x) => x.code === code);
+    return base ? { pos: base.pos, points: base.points, wins: base.wins, round: st.round, fix: fix ? `${fix.dsq ? 'disqualified' : (fix.decision || 'penalised').replace(/\.$/, '').toLowerCase()} after the race` : null } : null;
   }
 
   /** Session-specific insight: qualifying cut-off margin, or race pit-stop rejoin estimate. */
@@ -237,7 +246,8 @@ export class DriverPanel {
           return cell('Stewards', esc(head), open.some(([st]) => st !== 'noted') ? 'warn' : '', esc(lines.join(' · ')));
         })() : ''}
         ${m.champ ? cell('Championship', `${ord(m.champ.pos)} · ${m.champ.points} pts`, m.champ.add != null && m.champ.was && m.champ.pos < m.champ.was ? 'up' : m.champ.add != null && m.champ.was && m.champ.pos > m.champ.was ? 'down' : '',
-          m.champ.add != null ? `If it ended now: +${m.champ.add} (from ${m.champ.was ? ord(m.champ.was) : 'no points'}, ${m.champ.wasPoints} pts)` : `${m.champ.wins} win${m.champ.wins === 1 ? '' : 's'} · after round ${m.champ.round}`) : ''}
+          m.champ.add != null ? `${{ live: 'If it ended now', provisional: 'With this result', corrected: "With the stewards' later decision" }[m.champ.mode]}: ${m.champ.add < 0 ? '−' : '+'}${Math.abs(m.champ.add)} (from ${m.champ.was ? ord(m.champ.was) : 'no points'}, ${m.champ.wasPoints} pts)`
+            : `${m.champ.wins} win${m.champ.wins === 1 ? '' : 's'} · after round ${m.champ.round}${m.champ.fix ? ` · ${m.champ.fix}` : ''}`) : ''}
         ${m.penaltyItems.length ? cell('Penalties', m.penalty ? `${esc(m.penalty)} owed` : 'All served', m.penalty ? 'bad' : '', m.penaltyItems.map(([k, sec, served]) => `${k === 'time' ? `${sec} s time` : k === 'dt' ? 'Drive-through' : `${sec} s stop/go`}${served === 'withdrawn' ? ' (withdrawn)' : served ? ' (served)' : ''}`).join(' · ')) : ''}
       </div>
       <div class="dv-sec"><div class="dv-h">Sectors</div><div class="dv-sectors">

@@ -52,14 +52,14 @@
 | **Track map** | Every car on the circuit, the grid before the start, follow mode, marshal-sector flags, turn and mirror |
 | **Driver focus** | One driver in detail: where they would rejoin if they pitted now, penalties owed, investigations, championship points, lap chart, their radio |
 | **Favourite driver** | Starred everywhere, their place and gap in the top bar, followed when a session starts, alerts even while you watch someone else |
-| **Championship** | Drivers' and constructors' standings, live points while a race runs, who can still win the title |
+| **Championship** | Drivers' and constructors' standings, live points while a race runs (penalties included), the stewards' later decisions, who can still win the title |
 | **Team radio** | Every clip, with the driver who is talking and a live caption made on your laptop |
 | **Flags** | A waving flag and the screen edges lighting up when the track status changes; the five red lights at the start |
 | **Weather** | Rain radar with a two-hour forecast, rain chips, and warnings from lap times when rain or a drying track changes things |
-| **Stewards** | Investigations followed from "noted" to a decision, time penalties owed and served |
+| **Stewards** | Investigations followed from "noted" to a decision, time penalties owed and served, decisions made after the race from the FIA's documents |
 | **Track limits** | Every deleted lap of every driver: which lap, the time lost, the corner, which strike it was, the black-and-white flag, laps given back |
 | **Up next** | Countdown, start forecast, and the starting grid after penalties with the reason for each change |
-| **Results** | Podium, places gained, fastest lap, penalties applied, decisions still to come |
+| **Results** | Podium, places gained, fastest lap, penalties applied, decisions still to come; how any round of the season ended |
 | **Replays** | Every live session saved; watch it again like a video, with starts, red flags and safety cars marked |
 | **Stays up** | Reconnects by itself when the internet drops, and tells you while it does |
 
@@ -104,6 +104,15 @@ Between sessions, **Up next** has their card: championship place and the gap to 
 ## Championship
 
 The **Championship** panel has the drivers' and the constructors' standings. While a race or sprint is running, the points each car would score from its place are added live, with the places each driver or team would gain or lose ("if it ended now"). It counts the races and sprints left, says who can still win each title, and marks the champions once nobody can catch them. Open it from its tab, or from **Championship standings** in Up next.
+
+The live points use the result as it will stand, not just the running order:
+
+- **A time penalty not served yet** is added to the driver's race time, so a car 3 seconds ahead with 5 seconds to serve already counts as behind. Drive-throughs and stop-go's not taken count as 20 seconds more, as they do after a race.
+- **A decision the stewards make after F1's feed has closed** is read from the FIA's documents. In Abu Dhabi 2026 Norris got a 5 second penalty three hours after the flag, which dropped him from 4th to 5th and put Red Bull (485) back ahead of McLaren (484). Pit Wall applies such a decision until Jolpica's standings have it, then goes back to Jolpica's own, so nothing is counted twice.
+
+When penalties change the standings, a **Stewards** tag and a **Penalties** line say which decision it was (with the FIA document number) and who it moved; the drivers it hit are marked **PEN**.
+
+<p align="center"><img src="docs/screenshots/championship-stewards.png" width="520" alt="Constructors' standings after Abu Dhabi 2026 with the stewards' later decision: Norris's 5 second penalty, Red Bull up to 3rd on 485 and McLaren down to 4th on 484"></p>
 
 <table>
   <tr>
@@ -161,6 +170,8 @@ Every race control message with what it is at a glance (flags, penalties, stewar
 
 The stewards' cases are followed from **noted** to **under investigation** or **after the race**, to a decision, and penalties are tracked until they are served.
 
+F1's feed closes soon after the flag, so a case left **after the race** is often decided when it has gone. For a few days after a race Pit Wall reads the decisions from the FIA's documents page instead: the INV badge goes once a case is decided, and the driver panel and the results card show the decision with its document number.
+
 ## Track limits and deleted laps
 
 <p align="center"><img src="docs/screenshots/deleted-laps.png" alt="Driver panel for Lando Norris late in the 2026 Abu Dhabi race: four track-limits strikes and the black-and-white flag, deleted laps hollow in the lap chart, and the list of deleted laps with the time, corner and strike"></p>
@@ -199,7 +210,13 @@ When nothing is running, the timing panel shows what comes next instead of the l
 
 <p align="center"><img src="docs/screenshots/results.png" alt="Provisional result: podium, fastest lap and the classification with grid positions, places gained, gaps, stops and best laps"></p>
 
-After the chequered flag: the podium, the fastest lap, the full classification with each driver's grid slot and places gained, any unserved time penalties added to the order, a line on track limits (laps deleted, who was flagged and penalised), and the stewards' cases still open.
+After the chequered flag: the podium, the fastest lap, the full classification with each driver's grid slot and places gained, any unserved time penalties added to the order, a line on track limits (laps deleted, who was flagged and penalised), and the stewards' cases taken after the race. Once the stewards decide one, the card shows the result with their decision (the penalty added to the driver's time, the gaps worked out again) and what they decided, with the FIA document; cases still open are listed as such. **Standings after it** opens the Championship panel.
+
+### How it ended
+
+Between sessions, **How the Abu Dhabi GP ended** (named after the last race) in Up next opens a page for that round: the podium, the stewards' notes, the fastest lap, the full result with each driver's points, and both championships after that round with the places each driver and team gained or lost. The buttons at the top go to the round before or after (**◀ Qatar GP**, **Latest ▶**), so the whole season is a few clicks away; **Back** returns to Up next.
+
+<p align="center"><img src="docs/screenshots/how-it-ended.png" alt="How the 2026 Abu Dhabi Grand Prix ended: Verstappen, Piastri and Antonelli on the podium, the stewards' note on Norris's 5 second penalty (P4 to P5), the result with points, and the drivers' championship after the final round"></p>
 
 ## Replays
 
@@ -328,7 +345,8 @@ If the internet drops, a bar says so and Pit Wall reconnects by itself as soon a
 | Rain radar | RainViewer, on an Esri base map |
 | Forecasts | Open-Meteo |
 | Season schedule, circuit locations | Jolpica |
-| Championship standings, last race result | Jolpica |
+| Championship standings, every round's result | Jolpica |
+| Stewards' decisions after the race | The FIA's documents page, and OpenF1 to see when F1's result has them |
 | This weekend's session results | OpenF1 |
 | Radio transcripts | Whisper, run locally |
 

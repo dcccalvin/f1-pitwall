@@ -1,6 +1,6 @@
 {
   "name": "f1-pitwall",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
@@ -8,7 +8,8 @@
     "replay": "node server/index.js --replay",
     "record": "node server/record.js",
     "check:maps": "node tools/check-maps.mjs",
-    "check:limits": "node tools/check-limits.mjs"
+    "check:limits": "node tools/check-limits.mjs",
+    "check:standings": "node tools/check-standings.mjs"
   },
   "description": "Personal live F1 timing dashboard for a second screen",
   "dependencies": {

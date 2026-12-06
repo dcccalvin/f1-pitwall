@@ -1,0 +1,602 @@
+{
+ "note": "Jolpica standings after round 23 of 2026 (before it had Norris's post-race penalty), and the FIA decisions on the Abu Dhabi race. Used by tools/check-standings.mjs.",
+ "standings": {
+  "season": 2026,
+  "round": 23,
+  "drivers": [
+   {
+    "pos": 1,
+    "points": 442,
+    "wins": 10,
+    "code": "ANT",
+    "num": "12",
+    "teamId": "mercedes"
+   },
+   {
+    "pos": 2,
+    "points": 341,
+    "wins": 5,
+    "code": "VER",
+    "num": "3",
+    "teamId": "red_bull"
+   },
+   {
+    "pos": 3,
+    "points": 292,
+    "wins": 3,
+    "code": "RUS",
+    "num": "63",
+    "teamId": "mercedes"
+   },
+   {
+    "pos": 4,
+    "points": 286,
+    "wins": 3,
+    "code": "NOR",
+    "num": "1",
+    "teamId": "mclaren"
+   },
+   {
+    "pos": 5,
+    "points": 283,
+    "wins": 1,
+    "code": "HAM",
+    "num": "44",
+    "teamId": "ferrari"
+   },
+   {
+    "pos": 6,
+    "points": 262,
+    "wins": 1,
+    "code": "LEC",
+    "num": "16",
+    "teamId": "ferrari"
+   },
+   {
+    "pos": 7,
+    "points": 200,
+    "wins": 0,
+    "code": "PIA",
+    "num": "81",
+    "teamId": "mclaren"
+   },
+   {
+    "pos": 8,
+    "points": 130,
+    "wins": 0,
+    "code": "HAD",
+    "num": "6",
+    "teamId": "red_bull"
+   },
+   {
+    "pos": 9,
+    "points": 91,
+    "wins": 0,
+    "code": "LAW",
+    "num": "30",
+    "teamId": "rb"
+   },
+   {
+    "pos": 10,
+    "points": 54,
+    "wins": 0,
+    "code": "GAS",
+    "num": "10",
+    "teamId": "alpine"
+   },
+   {
+    "pos": 11,
+    "points": 38,
+    "wins": 0,
+    "code": "LIN",
+    "num": "41",
+    "teamId": "rb"
+   },
+   {
+    "pos": 12,
+    "points": 35,
+    "wins": 0,
+    "code": "COL",
+    "num": "43",
+    "teamId": "alpine"
+   },
+   {
+    "pos": 13,
+    "points": 24,
+    "wins": 0,
+    "code": "BEA",
+    "num": "87",
+    "teamId": "haas"
+   },
+   {
+    "pos": 14,
+    "points": 15,
+    "wins": 0,
+    "code": "BOR",
+    "num": "5",
+    "teamId": "audi"
+   },
+   {
+    "pos": 15,
+    "points": 14,
+    "wins": 0,
+    "code": "HUL",
+    "num": "27",
+    "teamId": "audi"
+   },
+   {
+    "pos": 16,
+    "points": 11,
+    "wins": 0,
+    "code": "SAI",
+    "num": "55",
+    "teamId": "williams"
+   },
+   {
+    "pos": 17,
+    "points": 7,
+    "wins": 0,
+    "code": "OCO",
+    "num": "31",
+    "teamId": "haas"
+   },
+   {
+    "pos": 18,
+    "points": 7,
+    "wins": 0,
+    "code": "ALO",
+    "num": "14",
+    "teamId": "aston_martin"
+   },
+   {
+    "pos": 19,
+    "points": 5,
+    "wins": 0,
+    "code": "ALB",
+    "num": "23",
+    "teamId": "williams"
+   },
+   {
+    "pos": 20,
+    "points": 1,
+    "wins": 0,
+    "code": "TSU",
+    "num": "22",
+    "teamId": "rb"
+   },
+   {
+    "pos": 21,
+    "points": 1,
+    "wins": 0,
+    "code": "HIR",
+    "num": "50",
+    "teamId": "haas"
+   },
+   {
+    "pos": 22,
+    "points": 0,
+    "wins": 0,
+    "code": "STR",
+    "num": "18",
+    "teamId": "aston_martin"
+   },
+   {
+    "pos": 23,
+    "points": 0,
+    "wins": 0,
+    "code": "BOT",
+    "num": "77",
+    "teamId": "cadillac"
+   },
+   {
+    "pos": 24,
+    "points": 0,
+    "wins": 0,
+    "code": "PER",
+    "num": "11",
+    "teamId": "cadillac"
+   },
+   {
+    "pos": 25,
+    "points": 0,
+    "wins": 0,
+    "code": "CAM",
+    "num": "51",
+    "teamId": "haas"
+   }
+  ],
+  "teams": [
+   {
+    "pos": 1,
+    "points": 734,
+    "wins": 13,
+    "id": "mercedes",
+    "name": "Mercedes"
+   },
+   {
+    "pos": 2,
+    "points": 545,
+    "wins": 2,
+    "id": "ferrari",
+    "name": "Ferrari"
+   },
+   {
+    "pos": 3,
+    "points": 486,
+    "wins": 3,
+    "id": "mclaren",
+    "name": "McLaren"
+   },
+   {
+    "pos": 4,
+    "points": 485,
+    "wins": 5,
+    "id": "red_bull",
+    "name": "Red Bull"
+   },
+   {
+    "pos": 5,
+    "points": 116,
+    "wins": 0,
+    "id": "rb",
+    "name": "RB F1 Team"
+   },
+   {
+    "pos": 6,
+    "points": 89,
+    "wins": 0,
+    "id": "alpine",
+    "name": "Alpine F1 Team"
+   },
+   {
+    "pos": 7,
+    "points": 32,
+    "wins": 0,
+    "id": "haas",
+    "name": "Haas F1 Team"
+   },
+   {
+    "pos": 8,
+    "points": 29,
+    "wins": 0,
+    "id": "audi",
+    "name": "Audi"
+   },
+   {
+    "pos": 9,
+    "points": 16,
+    "wins": 0,
+    "id": "williams",
+    "name": "Williams"
+   },
+   {
+    "pos": 10,
+    "points": 7,
+    "wins": 0,
+    "id": "aston_martin",
+    "name": "Aston Martin"
+   },
+   {
+    "pos": 11,
+    "points": 0,
+    "wins": 0,
+    "id": "cadillac",
+    "name": "Cadillac F1 Team"
+   }
+  ],
+  "last": {
+   "round": 23,
+   "name": "Abu Dhabi Grand Prix",
+   "date": "2026-12-06",
+   "results": [
+    {
+     "code": "VER",
+     "num": "3",
+     "pos": 1,
+     "text": "1",
+     "points": 25,
+     "laps": 58,
+     "millis": 5256635,
+     "teamId": "red_bull"
+    },
+    {
+     "code": "PIA",
+     "num": "81",
+     "pos": 2,
+     "text": "2",
+     "points": 18,
+     "laps": 58,
+     "millis": 5258307,
+     "teamId": "mclaren"
+    },
+    {
+     "code": "ANT",
+     "num": "12",
+     "pos": 3,
+     "text": "3",
+     "points": 15,
+     "laps": 58,
+     "millis": 5258950,
+     "teamId": "mercedes"
+    },
+    {
+     "code": "NOR",
+     "num": "1",
+     "pos": 4,
+     "text": "4",
+     "points": 12,
+     "laps": 58,
+     "millis": 5265425,
+     "teamId": "mclaren"
+    },
+    {
+     "code": "RUS",
+     "num": "63",
+     "pos": 5,
+     "text": "5",
+     "points": 10,
+     "laps": 58,
+     "millis": 5266168,
+     "teamId": "mercedes"
+    },
+    {
+     "code": "HAM",
+     "num": "44",
+     "pos": 6,
+     "text": "6",
+     "points": 8,
+     "laps": 58,
+     "millis": 5272437,
+     "teamId": "ferrari"
+    },
+    {
+     "code": "LEC",
+     "num": "16",
+     "pos": 7,
+     "text": "7",
+     "points": 6,
+     "laps": 58,
+     "millis": 5273685,
+     "teamId": "ferrari"
+    },
+    {
+     "code": "HAD",
+     "num": "6",
+     "pos": 8,
+     "text": "8",
+     "points": 4,
+     "laps": 58,
+     "millis": 5280407,
+     "teamId": "red_bull"
+    },
+    {
+     "code": "GAS",
+     "num": "10",
+     "pos": 9,
+     "text": "9",
+     "points": 2,
+     "laps": 58,
+     "millis": 5331078,
+     "teamId": "alpine"
+    },
+    {
+     "code": "BEA",
+     "num": "87",
+     "pos": 10,
+     "text": "10",
+     "points": 1,
+     "laps": 58,
+     "millis": 5339809,
+     "teamId": "haas"
+    },
+    {
+     "code": "COL",
+     "num": "43",
+     "pos": 11,
+     "text": "11",
+     "points": 0,
+     "laps": 58,
+     "millis": 5342001,
+     "teamId": "alpine"
+    },
+    {
+     "code": "HUL",
+     "num": "27",
+     "pos": 12,
+     "text": "12",
+     "points": 0,
+     "laps": 58,
+     "millis": 5342945,
+     "teamId": "audi"
+    },
+    {
+     "code": "LAW",
+     "num": "30",
+     "pos": 13,
+     "text": "13",
+     "points": 0,
+     "laps": 58,
+     "millis": 5343487,
+     "teamId": "rb"
+    },
+    {
+     "code": "SAI",
+     "num": "55",
+     "pos": 14,
+     "text": "14",
+     "points": 0,
+     "laps": 57,
+     "millis": 5282147,
+     "teamId": "williams"
+    },
+    {
+     "code": "CAM",
+     "num": "51",
+     "pos": 15,
+     "text": "15",
+     "points": 0,
+     "laps": 57,
+     "millis": 5284208,
+     "teamId": "haas"
+    },
+    {
+     "code": "ALO",
+     "num": "14",
+     "pos": 16,
+     "text": "16",
+     "points": 0,
+     "laps": 57,
+     "millis": 5285191,
+     "teamId": "aston_martin"
+    },
+    {
+     "code": "ALB",
+     "num": "23",
+     "pos": 17,
+     "text": "17",
+     "points": 0,
+     "laps": 57,
+     "millis": 5285930,
+     "teamId": "williams"
+    },
+    {
+     "code": "STR",
+     "num": "18",
+     "pos": 18,
+     "text": "18",
+     "points": 0,
+     "laps": 57,
+     "millis": 5304143,
+     "teamId": "aston_martin"
+    },
+    {
+     "code": "PER",
+     "num": "11",
+     "pos": 19,
+     "text": "19",
+     "points": 0,
+     "laps": 56,
+     "millis": 5268368,
+     "teamId": "cadillac"
+    },
+    {
+     "code": "BOR",
+     "num": "5",
+     "pos": 20,
+     "text": "R",
+     "points": 0,
+     "laps": 36,
+     "millis": null,
+     "teamId": "audi"
+    },
+    {
+     "code": "BOT",
+     "num": "77",
+     "pos": 21,
+     "text": "R",
+     "points": 0,
+     "laps": 23,
+     "millis": null,
+     "teamId": "cadillac"
+    },
+    {
+     "code": "LIN",
+     "num": "41",
+     "pos": 22,
+     "text": "R",
+     "points": 0,
+     "laps": 0,
+     "millis": null,
+     "teamId": "rb"
+    }
+   ]
+  }
+ },
+ "stewards": {
+  "event": "Abu Dhabi Grand Prix",
+  "decisions": [
+   {
+    "doc": 62,
+    "car": "1",
+    "session": "Race",
+    "decision": "5 second time penalty.",
+    "penalty": {
+     "kind": "time",
+     "secs": 5
+    },
+    "title": "Doc 62 - Infringement - Car 1 - Leaving the track and gaining an advantage",
+    "published": "2026-12-06T17:35:00.000Z"
+   },
+   {
+    "doc": 60,
+    "title": "Doc 60 - Decision - Car 51 - Alleged failing to follow Race Directors Instructions - Practice Starts",
+    "url": "https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_decision_-_car_51_-_alleged_failing_to_follow_race_directors_instructions_-_practice_starts.pdf",
+    "published": "2026-12-06T17:22:00.000Z",
+    "car": "51",
+    "num": "51",
+    "driver": "Rafael Camara",
+    "session": "Reconnaissance Laps",
+    "decision": "No further action.",
+    "fact": "Car 51 crossed the white line at the Pit Exit Road during the reconnaissance laps.",
+    "penalty": null
+   },
+   {
+    "doc": 53,
+    "car": "23",
+    "session": "Race",
+    "decision": "5 second time penalty.",
+    "penalty": {
+     "kind": "time",
+     "secs": 5
+    },
+    "title": "Doc 53 - Infringement - Car 23 - Leaving the track multiple times",
+    "published": "2026-12-06T14:40:00.000Z"
+   },
+   {
+    "doc": 52,
+    "car": "30",
+    "session": "Race",
+    "decision": "5 second time penalty.",
+    "penalty": {
+     "kind": "time",
+     "secs": 5
+    },
+    "title": "Doc 52 - Infringement - Car 30 - Leaving the track multiple times",
+    "published": "2026-12-06T14:40:00.000Z"
+   },
+   {
+    "doc": 51,
+    "car": "6",
+    "session": "Race",
+    "decision": "No further action.",
+    "penalty": null,
+    "title": "Doc 51 - Decision - Car 6 - Alleged leaving the track and gaining an advantage",
+    "published": "2026-12-06T14:17:00.000Z"
+   },
+   {
+    "doc": 50,
+    "car": "18",
+    "session": "Race",
+    "decision": "5 second time penalty.",
+    "penalty": {
+     "kind": "time",
+     "secs": 5
+    },
+    "title": "Doc 50 - Infringement - Car 18 - Leaving the track multiple times",
+    "published": "2026-12-06T14:17:00.000Z"
+   },
+   {
+    "doc": 49,
+    "car": "10",
+    "session": "Race",
+    "decision": "5 second time penalty.",
+    "penalty": {
+     "kind": "time",
+     "secs": 5
+    },
+    "title": "Doc 49 - Infringement - Car 10 - Causing a collision with Car 41",
+    "published": "2026-12-06T13:40:00.000Z"
+   }
+  ]
+ }
+}

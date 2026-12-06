@@ -25,6 +25,9 @@ async function json(url, tries = 3) {
   return r.json();
 }
 
+/** OpenF1, spaced out like everything else here (the stewards' corrections use it too). */
+export { json as openf1 };
+
 async function page(url) {
   const r = await fetch(url, { headers: BROWSER, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error(`${r.status} ${url}`);
