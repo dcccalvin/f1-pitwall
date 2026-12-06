@@ -48,6 +48,7 @@ export class TrackMap {
     }
     if (!key || `${key}-${year}` === this.key) return;
     this.key = `${key}-${year}`;
+    this.circuitKey = key;
     try {
       const r = await fetch(`/api/circuit?key=${key}&year=${year}`);
       if (!r.ok) throw new Error('no outline');
@@ -58,7 +59,9 @@ export class TrackMap {
   }
 
   #build(c) {
-    const { project } = projector(c);
+    const { project, corrected } = projector(c, {}, this.circuitKey);
+    // The outline came out the wrong way round for this circuit: it's been put right.
+    if (corrected) console.warn(`[map] circuit ${this.circuitKey}'s outline came out mirrored; corrected`);
     const pts = c.x.map((x, i) => project(x, c.y[i]));
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
