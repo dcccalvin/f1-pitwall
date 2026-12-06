@@ -17,6 +17,8 @@ import { DriverPanel } from './views/driver.js';
 import { Pace } from './views/pace.js';
 import { LapHistory } from './history.js';
 import { FlagShow } from './views/flagshow.js';
+import { Celebrate } from './views/celebrate.js';
+import { mascotsOn, setMascotsOn } from './mascot.js';
 import { DriverSheet } from './views/sheet.js';
 import { Settings } from './views/settings.js';
 import { Replays, ReplayBar } from './views/replay.js';
@@ -135,6 +137,7 @@ const store = {
   hubResults() { return nextUp.results(); },
   showTiming: null, // session key whose (finished) timing the user chose to look at
   showRound: null, // a round whose result and standings the user is looking at ('last' for the latest)
+  mascots: null, // your own podium pictures, { VER: '/mascots/VER.png?v=…' } (see mascot.js)
   openLayoutPop() { openLayoutPop(document.getElementById('layout-btn')); },
   onLayout() { dirty.add('*'); },
 };
@@ -166,6 +169,7 @@ const driverPanel = new DriverPanel(store);
 const flags = new FlagShow(store);
 store.flagShow = (key, label) => flags.show(key, label);
 store.lightsOut = () => flags.lightsOut();
+const celebrate = new Celebrate(store);
 const replayBar = new ReplayBar(store);
 const nextUp = new NextUp(store);
 new Replays(store);
@@ -236,6 +240,7 @@ function openLayoutPop(btn) {
     <div class="pop-sec"><div class="pop-k">Text size</div><div class="seg">${['compact', 'comfortable', 'large'].map((d) => `<button data-density="${d}" class="${density === d ? 'on' : ''}">${d === 'large' ? 'Large (sofa)' : d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div></div>
     <div class="pop-sec"><div class="pop-k">Theme</div><div class="seg">${[['dark', 'Dark'], ['paper', 'Paper (light)']].map(([k, n]) => `<button data-theme="${k}" class="${document.body.dataset.theme === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
     <div class="pop-sec"><div class="pop-k">Flag changes</div><div class="seg">${[['flag', 'Waving flag'], ['glow', 'Screen glow only'], ['off', 'Off']].map(([v, n]) => `<button data-flaganim="${v}" class="${flags.mode === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+    <div class="pop-sec"><div class="pop-k">Verstappen's podium sloth</div><div class="seg">${[['1', 'On'], ['0', 'Off']].map(([v, n]) => `<button data-mascot="${v}" class="${mascotsOn() === (v === '1') ? 'on' : ''}">${n}</button>`).join('')}</div></div>
     <div class="pop-sec"><div class="pop-k">Accent</div><div class="swatches">${ACCENTS.map((a) => `<button data-accent="${a}" class="sw sw-${a}${accent === a ? ' on' : ''}" title="${a}"></button>`).join('')}</div></div>
     <div class="pop-sec"><div class="pop-k">Panels</div><div class="chips">${Object.entries(WIDGETS).map(([id, w]) => `<button data-panel="${id}" class="pchip${layout.placed(id) ? ' on' : ''}">${w.icon}${esc(w.title)}</button>`).join('')}</div></div>
     <div class="pop-foot"><button class="btn" data-reset>Reset to default</button></div>`;
@@ -251,6 +256,7 @@ function openLayoutPop(btn) {
     else if (b.dataset.accent) store.setLook({ accent: b.dataset.accent });
     else if (b.dataset.theme) store.setLook({ theme: b.dataset.theme });
     else if (b.dataset.flaganim) { flags.setMode(b.dataset.flaganim); flags.show('green'); }
+    else if (b.dataset.mascot) { setMascotsOn(b.dataset.mascot === '1'); if (mascotsOn()) celebrate.demo(); dirty.add('*'); }
     else if (b.dataset.panel) layout.show(b.dataset.panel, !layout.placed(b.dataset.panel));
     else if (b.hasAttribute('data-reset')) { localStorage.removeItem('layout'); localStorage.removeItem('towerCols'); store.setLook({ density: 'comfortable', accent: 'mono', theme: 'dark' }); layout.applyPreset(window.innerWidth >= 1700 ? 'engineer' : 'pitwall'); }
     openLayoutPop(btn);
@@ -278,6 +284,7 @@ function onState(m) {
   map.reset(store.state);
   if (sessionChanged) { battles.reset(); moments.items = []; }
   moments.reset(store.state, m.at);
+  celebrate.reset(store.state);
   history.onMessage(m.at, '__init', store.state, store.state);
   fetch('/api/history').then((r) => r.json()).then((snap) => { history.load(snap); dirty.add('*'); }).catch(() => {});
   const radioBase = store.state.SessionInfo?.Path;
@@ -324,6 +331,7 @@ function onMsgs(msgs) {
     radio.onMessage(t, topic, data);
     battles.onMessage(t, topic, data, store.state);
     moments.onMessage(t, topic, data, store.state);
+    celebrate.onMessage(t, topic, data, store.state);
     history.onMessage(t, topic, data, store.state);
     dirty.add(topic);
   }
@@ -456,6 +464,8 @@ wakeLock();
 
 // ------------------------------------------------------------------ schedule
 fetch('/api/schedule').then((r) => r.json()).then((sch) => { store.schedule = sch; dirty.add('*'); }).catch(() => {});
+// Your own podium pictures from the mascots/ folder, if any.
+fetch('/api/mascots').then((r) => r.json()).then((j) => { if (Object.keys(j || {}).length) { store.mascots = j; dirty.add('*'); } }).catch(() => {});
 // Championship standings (for your favourite and the live points). The server keeps Jolpica's
 // for 30 minutes; for a few days after a race it also checks the stewards' decisions every 5.
 function loadStandings() {

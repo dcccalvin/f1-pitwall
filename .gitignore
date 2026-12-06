@@ -2,6 +2,7 @@ node_modules/
 recordings/
 cache/
 config.json
+mascots/
 *.log
 .claude/
 .DS_Store

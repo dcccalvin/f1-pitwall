@@ -34,6 +34,7 @@
 - [Pace and strategy](#pace-and-strategy)
 - [Between sessions: up next and the starting grid](#between-sessions-up-next-and-the-starting-grid)
 - [Results](#results)
+- [Verstappen's podium sloth](#verstappens-podium-sloth)
 - [Replays](#replays)
 - [On your phone](#on-your-phone)
 - [Make it yours](#make-it-yours)
@@ -60,6 +61,7 @@
 | **Track limits** | Every deleted lap of every driver: which lap, the time lost, the corner, which strike it was, the black-and-white flag, laps given back |
 | **Up next** | Countdown, start forecast, and the starting grid after penalties with the reason for each change |
 | **Results** | Podium, places gained, fastest lap, penalties applied, decisions still to come; how any round of the season ended |
+| **Podium sloth** | A sloth comes down on a vine when Verstappen finishes on the podium; your own picture for any driver |
 | **Replays** | Every live session saved; watch it again like a video, with starts, red flags and safety cars marked |
 | **Stays up** | Reconnects by itself when the internet drops, and tells you while it does |
 
@@ -216,7 +218,19 @@ After the chequered flag: the podium, the fastest lap, the full classification w
 
 Between sessions, **How the Abu Dhabi GP ended** (named after the last race) in Up next opens a page for that round: the podium, the stewards' notes, the fastest lap, the full result with each driver's points, and both championships after that round with the places each driver and team gained or lost. The buttons at the top go to the round before or after (**◀ Qatar GP**, **Latest ▶**), so the whole season is a few clicks away; **Back** returns to Up next.
 
-<p align="center"><img src="docs/screenshots/how-it-ended.png" alt="How the 2026 Abu Dhabi Grand Prix ended: Verstappen, Piastri and Antonelli on the podium, the stewards' note on Norris's 5 second penalty (P4 to P5), the result with points, and the drivers' championship after the final round"></p>
+<p align="center"><img src="docs/screenshots/how-it-ended.png" alt="How the 2026 Abu Dhabi Grand Prix ended: Verstappen, Piastri and Antonelli on the podium with the crowned sloth peeking over Verstappen's card, the stewards' note on Norris's 5 second penalty (P4 to P5), the result with points, and the drivers' championship after the final round"></p>
+
+## Verstappen's podium sloth
+
+When Max Verstappen takes the chequered flag in the top three of a race or sprint, a sloth comes down on a vine, slowly, as a sloth would, with a medal for his place: "Verstappen wins! Slowest animal, quickest car." or "Verstappen P2 · On the podium. Not bad for a sloth." A few seconds later it climbs back up; click it to send it up sooner. A win waits for the chequered flag to wave first; P2 and P3 come as he crosses the line. The sloth also peeks over his card on the results podium and in How it ended, with a crown when he won.
+
+Why a sloth: Daniel Ricciardo started comparing Max to Sid, the sloth from Ice Age. Fans have brought Sid banners to the Red Bull Ring ever since, and Max laughed about one on his Team Redline stream.
+
+<p align="center"><img src="docs/screenshots/podium-sloth.png" alt="The sloth hanging from a vine with a gold medal and the line Verstappen wins! Slowest animal, quickest car, over How the 2026 Abu Dhabi Grand Prix ended, where a small crowned sloth peeks over Verstappen's P1 card"></p>
+
+- **Only for what's happening now**: a reconnect, a jump in a replay or an old session never sets it off, and it comes once per session. Replays show it too when you play through the flag.
+- **Layout → Verstappen's podium sloth** turns it on or off for that screen. Switching it on shows it once, so you can see it.
+- **Your own picture**: the sloth is Pit Wall's own drawing. To use a picture of your own (Sid, say), put it in a `mascots` folder in the Pit Wall folder (next to `package.json`), named after the driver's three-letter code: `mascots/VER.png` (PNG, JPEG, GIF, WebP or SVG), then reload the page. It works for any driver, so `mascots/NOR.gif` gives Norris a podium celebration too. The folder stays out of git.
 
 ## Replays
 
@@ -243,11 +257,11 @@ The same dashboard, one panel at a time with tabs at the bottom. Open the addres
 
 ## Make it yours
 
-<p align="center"><img src="docs/screenshots/layout.png" width="440" alt="The Layout menu: presets, text size, theme, flag changes, accent colour and panels"></p>
+<p align="center"><img src="docs/screenshots/layout.png" width="440" alt="The Layout menu: presets, text size, theme, flag changes, Verstappen's podium sloth, accent colour and panels"></p>
 
 - **Presets**: Pit wall, Race engineer (three columns for big screens), Timing focus, Map focus and Sofa (large text).
 - **Drag panel tabs** onto another panel to group them, or onto an edge to split; drag the gaps to resize. Any panel can fill the screen on its own.
-- **Text size** (compact, comfortable, large), **dark or paper (light) theme**, accent colour, flag animations.
+- **Text size** (compact, comfortable, large), **dark or paper (light) theme**, accent colour, flag animations, Verstappen's podium sloth.
 - Layouts are saved per device.
 
 ## With F1 TV (later)
