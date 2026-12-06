@@ -284,6 +284,7 @@ function onState(m) {
   map.reset(store.state);
   if (sessionChanged) { battles.reset(); moments.items = []; }
   moments.reset(store.state, m.at);
+  celebrate.reset(store.state);
   history.onMessage(m.at, '__init', store.state, store.state);
   fetch('/api/history').then((r) => r.json()).then((snap) => { history.load(snap); dirty.add('*'); }).catch(() => {});
   const radioBase = store.state.SessionInfo?.Path;
@@ -330,6 +331,7 @@ function onMsgs(msgs) {
     radio.onMessage(t, topic, data);
     battles.onMessage(t, topic, data, store.state);
     moments.onMessage(t, topic, data, store.state);
+    celebrate.onMessage(t, topic, data, store.state);
     history.onMessage(t, topic, data, store.state);
     dirty.add(topic);
   }
