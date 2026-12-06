@@ -28,6 +28,9 @@ import { applyMessage as applyMsg } from '../public/js/merge.js';
 import { Timeline, MAX_DELAY_S } from './timeline.js';
 import { loadConfig, saveConfig } from './config.js';
 import { INIT } from '../public/js/merge.js';
+import { timestampLogs } from './logtime.js';
+
+timestampLogs(); // logs\pitwall.log (start.cmd --background): every line says when
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
