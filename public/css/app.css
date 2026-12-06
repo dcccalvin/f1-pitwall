@@ -852,6 +852,20 @@ body[data-track="red"] .status-pill .flagicon { animation: beacon 1.1s var(--eas
 .dv-clip:hover { border-color: var(--line-3); }
 .dv-rc { display: flex; gap: 10px; font-size: 12px; line-height: 1.45; color: var(--text-2); padding: 5px 0; border-top: var(--rule) solid var(--line); }
 .dv-rc span { color: var(--text-3); flex: none; font-variant-numeric: tabular-nums; }
+/* Deleted laps: struck-through times, the reason, and the strike it was */
+.dv-v.deleted { color: var(--text-3); }
+.dv-v.deleted s, .dv-del-time s { text-decoration-color: var(--flag-red); text-decoration-thickness: 2px; }
+.dv-del { display: grid; grid-template-columns: 34px 68px minmax(0, 1fr) auto 38px; gap: 8px; align-items: baseline; font-size: 12px; padding: 5px 0; border-top: var(--rule) solid var(--line); }
+.dv-del-lap { font-weight: 800; font-variant-numeric: tabular-nums; }
+.dv-del-time { font-variant-numeric: tabular-nums; color: var(--text-2); }
+.dv-del-why { color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-del-tag { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--flag-red); }
+.dv-del-at { color: var(--text-3); font-variant-numeric: tabular-nums; text-align: right; }
+.dv-del.back { opacity: .6; }
+.dv-del.back .dv-del-tag { color: var(--green); }
+.dv-chart rect.del { fill: transparent; stroke: var(--flag-red); stroke-width: 1.5; stroke-dasharray: 2 1.5; }
+/* The black-and-white flag: split diagonally */
+.bw-flag { display: inline-block; width: 13px; height: 10px; border-radius: 1px; background: linear-gradient(135deg, #fff 50%, #111 50%); box-shadow: 0 0 0 1px var(--line-3); flex: none; }
 .dv-empty { padding: 24px 18px; display: flex; flex-direction: column; gap: 6px; }
 .dv-empty b { font-size: 16px; }
 .dv-empty > span { color: var(--text-3); font-size: 12.5px; margin-bottom: 10px; }
