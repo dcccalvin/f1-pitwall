@@ -43,6 +43,7 @@ let memo = { ref: null, key: '', out: {} };
  *   next       the lap after an offence at the last corner (same offence, no extra strike)
  *   strike     which track-limits strike this was (null if it wasn't one, or was reinstated)
  *   reinstated when the stewards gave it back (utc) or null
+ *   text       race control's message
  */
 export function trackLimits(state) {
   const msgs = list(state?.RaceControlMessages?.Messages);
@@ -67,7 +68,7 @@ export function trackLimits(state) {
         lap: Number(lapNo || /\bLAP (\d+)\b/.exec(rest)?.[1]) || null,
         time: time || null, secs: lapSecs(time), turn: Number(/\bTURN (\d+)/.exec(rest)?.[1]) || null,
         reason: reason || 'Track limits', limits: !reason || /TRACK LIMITS/i.test(reason),
-        pit: /\(PIT\)|NEXT LAP PIT/.test(rest), next: /\(NEXT LAP/.test(rest), utc: m.Utc, at, strike: null, reinstated: null,
+        pit: /\(PIT\)|NEXT LAP PIT/.test(rest), next: /\(NEXT LAP/.test(rest), utc: m.Utc, at, strike: null, reinstated: null, text,
       };
       if (e.next) {
         // The lap after the last deletion at the same corner (if that's what came before).
