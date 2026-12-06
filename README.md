@@ -163,6 +163,8 @@ The stewards' cases are followed from **noted** to **under investigation** or **
 
 ## Track limits and deleted laps
 
+<p align="center"><img src="docs/screenshots/deleted-laps.png" alt="Driver panel for Lando Norris late in the 2026 Abu Dhabi race: four track-limits strikes and the black-and-white flag, deleted laps hollow in the lap chart, and the list of deleted laps with the time, corner and strike"></p>
+
 Race control deletes a lap time when a driver leaves the track, and in a race three of those bring the black-and-white flag; the next one goes to the stewards, usually for a 5 second penalty. Pit Wall follows every deletion for every driver:
 
 - **Driver panel**: the strikes, the flag, a penalty for it, and each deleted lap with its time, the corner and which strike it was. Laps the stewards give back are marked and stop counting.
