@@ -813,6 +813,11 @@ body[data-track="red"] .status-pill .flagicon { animation: beacon 1.1s var(--eas
 .dv-who span { display: block; color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dv-status { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 3px 6px; border-radius: 2px; background: var(--pit); color: #fff; }
 .dv-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+/* The buttons never wrap; in a narrow panel they drop their words ("Follow", the star) and the name gives way. */
+.driver { container-type: inline-size; }
+.dv-who { flex: 1 1 auto; }
+.dv-actions .mini-btn { white-space: nowrap; flex: none; }
+@container (max-width: 600px) { .dv-actions .dv-lbl { display: none; } }
 .dv-context { margin: 12px 14px 0; padding: 10px 12px; border: var(--rule) solid var(--line-2); border-radius: var(--radius); display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .dv-context span { color: var(--text-3); font-size: var(--fs-xs); }
 .dv-context.good { border-color: var(--green); }
