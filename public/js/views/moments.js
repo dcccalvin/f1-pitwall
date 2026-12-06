@@ -32,7 +32,11 @@ export class Moments {
 
   reset(state, at) {
     this.live = false; setTimeout(() => { this.live = true; }, 1500); // no pop-ups for the catch-up burst
-    this.items = this.items.filter((m) => m.t <= at);
+    // Seeking back in a replay: also drop what hasn't happened yet at the new point. The
+    // server's clock only goes forward, so go by the recording's own (items keep it in utc).
+    const hb = Date.parse(String(state?.Heartbeat?.Utc || '').replace(/(\.\d{3})\d+/, '$1'));
+    const replay = this.store.status?.mode === 'replay';
+    this.items = this.items.filter((m) => m.t <= at && !(replay && hb && Date.parse(m.utc) > hb + 10000));
     this.prev.clear();
     for (const [num, l] of Object.entries(state?.TimingData?.Lines || {})) {
       if (!l || typeof l !== 'object') continue;
@@ -194,7 +198,7 @@ export class Moments {
         const why = esc(describe(e).toLowerCase());
         const text2 = kind === 'race'
           ? `has lap ${e.lap ?? ''} deleted${time ? ` · ${time}` : ''} · ${why}${e.strike ? ` · strike ${e.strike}` : ''}`
-          : time ? `loses ${time} · ${why}` : `has lap ${e.lap ?? ''} deleted · ${why}`;
+          : time ? `loses ${time} · ${why}` : `has lap ${e.lap ?? ''} deleted${e.pit ? ' (a pit lap)' : ''} · ${why}`;
         this.#add(t, state, { kind: 'limits', cls: 'limits', num, d: who(num), text: text2, ...at(m) });
         // A fastest lap that has now gone.
         for (const x of this.items) if (x.kind === 'fast' && x.num === num && e.time && x.time === e.time) x.deleted = true;
