@@ -48,7 +48,7 @@
 | Feature | What you get |
 | --- | --- |
 | **Timing tower** | Positions, gaps, intervals, sectors, mini-sectors, tyres, pit stops, places gained, driver photos, penalty and stewards badges |
-| **Track map** | Every car on the circuit, the grid before the start, follow mode, marshal-sector flags |
+| **Track map** | Every car on the circuit, the grid before the start, follow mode, marshal-sector flags, turn and mirror |
 | **Driver focus** | One driver in detail: where they would rejoin if they pitted now, penalties owed, investigations, championship points, lap chart, their radio |
 | **Favourite driver** | Starred everywhere, their place and gap in the top bar, followed when a session starts, alerts even while you watch someone else |
 | **Championship** | Drivers' and constructors' standings, live points while a race runs, who can still win the title |
@@ -111,7 +111,7 @@ The **Championship** panel has the drivers' and the constructors' standings. Whi
 
 ## Track map and the start
 
-Every car on the circuit outline, estimated from the timing loops around the lap (or from real GPS with F1 TV). **Follow** zooms in on your driver. Marshal sectors under yellow or red are marked.
+Every car on the circuit outline, estimated from the timing loops around the lap (or from real GPS with F1 TV). **Follow** zooms in on your driver. Marshal sectors under yellow or red are marked. The turn button rotates the map a quarter at a time and the mirror button flips it; each screen remembers both for each circuit. Every outline is checked against the way its circuit really runs, so an anti-clockwise track like Yas Marina is never drawn running clockwise.
 
 <p align="center"><img src="docs/screenshots/formation-lap.png" alt="Formation lap: the cars lined up on the grid on the track map, the top bar showing Formation lap and the race distance"></p>
 
