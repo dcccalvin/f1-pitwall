@@ -96,7 +96,8 @@ server/
   timeline.js             State + rolling history, so each screen can watch with its own delay
   weekend.js              "Up next": next session, starting grid after penalties, start forecast, this weekend's results
   standings.js            Drivers' and constructors' standings and the last race's result (Jolpica)
-  transcribe.js           Team radio -> text with a local Whisper model (queue, cache, model loading)
+  transcribe.js           Team radio -> text with a local Whisper model (queue, cache, the model's process)
+  transcribe-worker.js    The model's own process: decodes each mp3 and runs Whisper, away from the server
   keepawake.js            Holds off sleep while a live session is on (Windows: SetThreadExecutionState via PowerShell; macOS: caffeinate)
   config.js               Reads config.json and environment variables
 
@@ -264,7 +265,9 @@ Add a branch in the request handler in `server/index.js` (they're plain `if (url
 
 ### 6.3 Radio transcription (`server/transcribe.js`)
 
-When a session state arrives or a new `TeamRadio` capture comes in, the server queues the clip (new live clips first, then the backlog newest first). One clip at a time: download (shared with `/api/radio` and its cache), decode the mp3 with `mpg123-decoder` (a fresh decoder per clip), average down to 16 kHz mono, run Whisper through `@huggingface/transformers` on the CPU with `return_timestamps`, drop things Whisper invents from noise ("Thank you.", "[music]"), save to `cache/transcripts.json` and broadcast `{ type: 'transcript', clip, entry }`. `entry` is `{ text, chunks: [{ t: [start, end], text }], secs, took, model }`. The model loads on first use and unloads after 20 idle minutes. `GET /api/transcripts?session=<SessionInfo.Path>` returns a session's saved transcripts and the model status.
+When a session state arrives or a new `TeamRadio` capture comes in, the server queues the clip (new live clips first, then the backlog newest first). One clip at a time: the server downloads it (shared with `/api/radio` and its cache) and hands the mp3 to the model's process (`transcribe-worker.js`, started with `fork()` at below-normal priority), which decodes it with `mpg123-decoder` (a fresh decoder per clip), averages it down to 16 kHz mono and runs Whisper through `@huggingface/transformers` on the CPU with `return_timestamps`. The server drops things Whisper invents from noise ("Thank you.", "[music]"), saves the text to `cache/transcripts.json` and broadcasts `{ type: 'transcript', clip, entry }`. `entry` is `{ text, chunks: [{ t: [start, end], text }], secs, took, model }`. The model's process starts on first use and is stopped after 20 idle minutes (freeing about 1 GB); a clip with no answer in 3 minutes restarts it, and it exits by itself if the server goes.
+
+Keep anything CPU-heavy out of the server's process. Each clip keeps a CPU busy for seconds; while Whisper ran inside the server, the live feed and every screen froze for 10–40 s at a time (16 times during the 2026 Abu Dhabi race). The server logs a stall of 10 s or more as `[power] Pit Wall was paused for N s (...)`, with how busy it was: an idle gap means the computer slept, a busy one means something held the server up (or its console window was in select mode). `GET /api/transcripts?session=<SessionInfo.Path>` returns a session's saved transcripts and the model status.
 
 Screens only show a transcript once the clip itself is in their (delayed) state, so the text never runs ahead of the TV. The pop-up's live caption spreads each chunk's words evenly across its start and end times (`#caption()` in `radio.js`).
 

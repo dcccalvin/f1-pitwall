@@ -123,7 +123,7 @@ When a clip plays, a card shows who is talking: photo, team, position, level bar
 
 <p align="center"><img src="docs/screenshots/team-radio.png" alt="Team radio: Lando Norris's engineer on screen with a live caption, and the transcripts of the race's clips in the radio panel"></p>
 
-The transcription runs **on your laptop** with OpenAI's Whisper speech model: free, private, and offline after the first download. A clip is ready a few seconds after F1 publishes it, usually before you hear it on TV. Radio is noisy, so it can mishear. A **Voice filter** cuts engine rumble and whine for listening, and **Auto-play** plays new clips as they arrive.
+The transcription runs **on your laptop** with OpenAI's Whisper speech model: free, private, and offline after the first download. A clip is ready a few seconds after F1 publishes it, usually before you hear it on TV. It runs in its own background process at low priority, so the timing never waits for it. Radio is noisy, so it can mishear. A **Voice filter** cuts engine rumble and whine for listening, and **Auto-play** plays new clips as they arrive.
 
 ## Flags you can see
 
