@@ -9,6 +9,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
@@ -530,20 +531,27 @@ setInterval(() => {
   if (keepAwake.on !== was) recorder?.note({ kind: 'keepAwake', on: keepAwake.on });
 }, 30000);
 
-// Notice when Pit Wall itself was paused: the computer slept, or a click in its window put
-// the console into select mode. F1's messages from that time are lost (Qatar 2026 lost laps
-// 9-10 and 23-24 this way), so fetch a fresh state and say what happened.
-let lastTick = Date.now();
+// Notice when Pit Wall itself was paused: the computer slept, a click in its window put the
+// console into select mode, or something kept it busy. F1's messages from that time can be
+// lost (Qatar 2026 lost laps 9-10 and 23-24 this way), so fetch a fresh state and say what
+// happened. How busy the server was over the gap tells a sleep (idle: nothing ran) from a
+// hold-up (busy, or stuck writing to a console in select mode).
+let lastTick = Date.now(), lastElu = performance.eventLoopUtilization();
 setInterval(() => {
   const now = Date.now();
   const gap = now - lastTick;
+  const elu = performance.eventLoopUtilization();
+  const busy = performance.eventLoopUtilization(elu, lastElu).utilization;
   lastTick = now;
+  lastElu = elu;
   if (gap < 10000) return;
   const secs = Math.round(gap / 1000);
-  console.log(`[power] Pit Wall was paused for ${secs} s (the computer slept, or its window was clicked into select mode)`);
-  recorder?.note({ kind: 'paused', secs, keepAwake: keepAwake.on });
+  const held = busy > 0.5;
+  console.log(`[power] Pit Wall was paused for ${secs} s (${held ? 'it was held up: busy, or its window was clicked into select mode' : 'the computer slept'}; ${Math.round(busy * 100)}% busy)`);
+  recorder?.note({ kind: 'paused', secs, busy: +busy.toFixed(2), keepAwake: keepAwake.on });
   if (mode !== 'live') return;
-  broadcast({ type: 'toast', text: `The laptop paused Pit Wall for ${secs < 120 ? `${secs} s` : `${Math.round(secs / 60)} min`}. Fetching the latest timing from F1…` });
+  const len = secs < 120 ? `${secs} s` : `${Math.round(secs / 60)} min`;
+  broadcast({ type: 'toast', text: `${held ? `Pit Wall was held up for ${len}` : `The laptop paused Pit Wall for ${len}`}. Fetching the latest timing from F1…` });
   source?.refresh?.('paused');
 }, 1000);
 process.on('exit', () => keepAwake.set(false));
