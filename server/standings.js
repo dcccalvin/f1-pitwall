@@ -10,7 +10,8 @@
 // the points moved to match.
 import { stewards } from './stewards.js';
 import { openf1 } from './weekend.js';
-import { afterFeed, reorder, sameEvent } from '../public/js/classification.js';
+import { afterFeed, classify, sameEvent, sessionGroup } from '../public/js/classification.js';
+import { sessionPhase } from '../public/js/format.js';
 import { RACE_POINTS } from '../public/js/championship.js';
 
 const UA = { 'user-agent': 'pitwall-dashboard' };
@@ -62,7 +63,7 @@ function teamsFrom(drivers, results) {
 const raceInfo = (race) => ({ round: Number(race.round), name: race.raceName, date: race.date, circuit: race.Circuit?.circuitName || '', locality: race.Circuit?.Location?.locality || '' });
 
 /** Jolpica's current standings and last race, kept 30 minutes. */
-async function jolpica({ force = false } = {}) {
+export async function jolpica({ force = false } = {}) {
   if (!force && cache.data && Date.now() - cache.at < KEEP_MS) return cache.data;
   try {
     const st = await get('current/driverStandings.json');
@@ -96,46 +97,73 @@ function raceRecently(schedule, last) {
   return starts.some((t) => t && now >= t && now - t < RECENT_MS);
 }
 
-/**
- * The last race's order once the stewards' decisions F1's feed never carried are applied:
- * { post: [decisions], order: [car numbers], feed: [car numbers] } or null if there are none.
- * F1's own result and race control messages come from OpenF1 (kept 10 minutes).
- */
-async function stewardsFix(data, sw) {
-  const last = data.last;
-  if (!last?.results?.length || !sw?.decisions?.length || !sameEvent(sw.event, last.name)) return null;
-  const race = sw.decisions.filter((d) => d.penalty && /^race$/i.test(d.session || ''));
-  if (!race.length) return null;
-  const key = `${data.season}/${last.round}/${race.map((d) => d.doc).join(',')}`;
+const sumExtra = (post) => {
+  const extra = {};
+  for (const d of post) {
+    const x = (extra[d.car] ||= { secs: 0, dsq: false });
+    if (d.penalty.kind === 'dsq') x.dsq = true; else x.secs += d.penalty.secs;
+  }
+  return extra;
+};
+
+/** F1's own result and race control messages for the last race, from OpenF1 (kept 10 minutes). */
+async function openf1Race(data) {
+  const key = `${data.season}/${data.last.date}`;
   if (fixCache.key === key && Date.now() - fixCache.at < 10 * 60000) return fixCache.value;
   let value = null;
   try {
     const sessions = await openf1(`https://api.openf1.org/v1/sessions?year=${data.season}&session_name=Race`);
-    const s = sessions.find((x) => String(x.date_start || '').slice(0, 10) === last.date);
+    const s = sessions.find((x) => String(x.date_start || '').slice(0, 10) === data.last.date);
     if (s) {
-      const res = await openf1(`https://api.openf1.org/v1/session_result?session_key=${s.session_key}`);
+      const result = await openf1(`https://api.openf1.org/v1/session_result?session_key=${s.session_key}`);
       const rc = await openf1(`https://api.openf1.org/v1/race_control?session_key=${s.session_key}`);
-      const post = afterFeed(race, rc.map((m) => String(m.message || '')), 'Race');
-      if (post.length && res.length) {
-        const extra = {};
-        for (const d of post) {
-          const x = (extra[d.car] ||= { secs: 0, dsq: false });
-          if (d.penalty.kind === 'dsq') x.dsq = true; else x.secs += d.penalty.secs;
-        }
-        // Classified cars have a position; a car with fewer laps stays behind, whatever its time.
-        const rows = [...res].sort((a, b) => (a.position ?? 99) - (b.position ?? 99)).map((r) => ({
-          num: String(r.driver_number), laps: Number(r.number_of_laps) || 0,
-          time: typeof r.duration === 'number' ? r.duration : null, out: r.position == null,
-        }));
-        value = { post, extra, order: reorder(rows, extra), feed: rows.filter((r) => !r.out).map((r) => r.num), out: rows.filter((r) => r.out).map((r) => r.num) };
-      }
+      value = { result, texts: rc.map((m) => String(m.message || '')) };
     }
     fixCache = { key, at: Date.now(), value };
   } catch (e) {
-    console.warn('[standings] stewards check:', e.message);
+    console.warn('[standings] OpenF1:', e.message);
     fixCache = { key, at: Date.now() - 9 * 60000, value: null }; // try again in a minute
   }
   return value;
+}
+
+/**
+ * The stewards' decisions on the last race that F1's feed never carried, and the order with
+ * them applied if Jolpica doesn't have them yet:
+ *   { post: [decisions], extra: { [num]: { secs, dsq } }, order: [car numbers] | null, feed: [car numbers] }
+ * Two ways to know, so a penalty is never added twice:
+ *   1. Pit Wall still has F1's feed for that race: its order is the one without them.
+ *   2. Otherwise OpenF1, which takes them within a few hours (Norris was P5 there the same
+ *      evening): used when its race time for the car is the penalty more than Jolpica's.
+ */
+export async function findFix(data, sw, state) {
+  const last = data.last;
+  if (!last?.results?.length || !sw?.decisions?.length || !sameEvent(sw.event, last.name)) return null;
+  const race = sw.decisions.filter((d) => d.penalty && sessionGroup(d.session) === 'race');
+  if (!race.length) return null;
+  const jolpica = last.results.filter((r) => /^\d+$/.test(r.text || '')).sort((a, b) => a.pos - b.pos).map((r) => String(r.num));
+  if (state && sameEvent(state.SessionInfo?.Meeting?.Name, last.name) && /^race$/i.test(state.SessionInfo?.Name || '') && sessionPhase(state) === 'finished') {
+    const cls = classify(state, { stewards: sw });
+    if (!cls.post.length) return null;
+    const lines = state.TimingData?.Lines || {};
+    const running = (n) => lines[n] && !lines[n].Retired && !lines[n].Stopped && !cls.dsq.includes(n);
+    return { post: cls.post, extra: sumExtra(cls.post), order: cls.order.filter(running), dsq: cls.dsq, feed: cls.feedOrder.filter((n) => lines[n] && !lines[n].Retired && !lines[n].Stopped) };
+  }
+  const o = await openf1Race(data);
+  if (!o?.result?.length) return null;
+  const post = afterFeed(race, o.texts, 'Race');
+  if (!post.length) return null;
+  const byNum = new Map(last.results.map((r) => [String(r.num), r]));
+  const of1 = new Map(o.result.map((r) => [String(r.driver_number), r]));
+  const newer = post.some((d) => {
+    const j = byNum.get(String(d.car));
+    const x = of1.get(String(d.car));
+    if (!j || !x) return false;
+    if (d.penalty.kind === 'dsq') return !!x.dsq && j.text !== 'D';
+    return typeof x.duration === 'number' && j.millis && Math.abs(x.duration * 1000 - j.millis - d.penalty.secs * 1000) < 50;
+  });
+  const order = newer ? o.result.filter((r) => r.position != null && !r.dsq).sort((a, b) => a.position - b.position).map((r) => String(r.driver_number)) : null;
+  return { post, extra: sumExtra(post), order, dsq: o.result.filter((r) => r.dsq).map((r) => String(r.driver_number)), feed: jolpica };
 }
 
 /** Sort and number standings rows by points (Jolpica's order breaks ties). */
@@ -148,19 +176,27 @@ function renumber(rows) {
 const gapText = (ms) => `+${(ms / 1000).toFixed(3)}`;
 
 /** Jolpica's standings and last result with the stewards' later decisions applied. */
-function applyFix(data, fix) {
+export function applyFix(data, fix) {
   const last = data.last;
-  const classified = fix.order.filter((n) => !fix.out.includes(n));
-  const newPos = new Map(classified.map((n, i) => [n, i + 1]));
   const feedPos = new Map(fix.feed.map((n, i) => [n, i + 1]));
   const pts = (pos) => (pos ? RACE_POINTS[pos - 1] || 0 : 0);
   const results = last.results.map((r) => ({ ...r }));
+  const corrections = () => fix.post.map((d) => {
+    const r = results.find((x) => String(x.num) === String(d.car));
+    return { doc: d.doc, car: d.car, code: r?.code || '', driver: d.driver, decision: d.decision, title: d.title, published: d.published, url: d.url, from: feedPos.get(String(d.car)) ?? null, to: r?.pos ?? null, dsq: d.penalty.kind === 'dsq' };
+  });
+  if (!fix.order) return { ...data, corrections: corrections(), corrected: false };
+  // The new order first, then the rest of Jolpica's classified cars in its order.
+  const classified = results.filter((r) => /^\d+$/.test(r.text || '')).sort((a, b) => a.pos - b.pos).map((r) => String(r.num));
+  const dsqSet = new Set(fix.dsq || []);
+  const order = [...fix.order.filter((n) => classified.includes(n)), ...classified.filter((n) => !fix.order.includes(n) && !dsqSet.has(n))];
+  const newPos = new Map(order.map((n, i) => [n, i + 1]));
   const delta = new Map();
   for (const r of results) {
     const num = String(r.num);
     const pos = newPos.get(num) ?? null;
-    const dsq = !!fix.extra[num]?.dsq;
-    const after = dsq ? 0 : pts(pos);
+    const dsq = dsqSet.has(num);
+    const after = dsq ? 0 : pos ? pts(pos) : r.points;
     delta.set(r.code, after - r.points);
     if (dsq) Object.assign(r, { pos: null, text: 'D', points: 0, status: 'Disqualified' });
     else if (pos) Object.assign(r, { pos, text: String(pos), points: after });
@@ -169,11 +205,7 @@ function applyFix(data, fix) {
   }
   // Already in Jolpica's result? Then there's nothing to move.
   const changed = [...delta.values()].some((d) => d !== 0) || results.some((r, i) => r.pos !== last.results[i].pos);
-  const corrections = fix.post.map((d) => {
-    const r = results.find((x) => String(x.num) === String(d.car));
-    return { doc: d.doc, car: d.car, code: r?.code || '', driver: d.driver, decision: d.decision, title: d.title, published: d.published, url: d.url, from: feedPos.get(String(d.car)) ?? null, to: r?.pos ?? null, dsq: d.penalty.kind === 'dsq' };
-  });
-  if (!changed) return { ...data, corrections, corrected: false };
+  if (!changed) return { ...data, corrections: corrections(), corrected: false };
   // Times: a penalised car's gap includes its penalty; the order is by the new positions.
   results.sort((a, b) => (a.pos ?? 999) - (b.pos ?? 999));
   const lead = results[0];
@@ -185,16 +217,19 @@ function applyFix(data, fix) {
   const wonNow = results.find((r) => r.pos === 1)?.code;
   const teamOf = new Map(results.map((r) => [r.code, r.teamId]));
   const drivers = renumber(data.drivers.map((d) => ({
-    ...d, points: d.points + (delta.get(d.code) || 0),
+    ...d, points: d.points + (delta.get(d.code) || 0), fix: delta.get(d.code) || 0,
     wins: d.wins + (wonBefore !== wonNow ? (d.code === wonNow ? 1 : 0) - (d.code === wonBefore ? 1 : 0) : 0),
   })));
   const teams = renumber(data.teams.map((t) => {
     let add = 0;
     for (const [code, dl] of delta) if (teamOf.get(code) === t.id) add += dl;
     const w = wonBefore !== wonNow ? (teamOf.get(wonNow) === t.id ? 1 : 0) - (teamOf.get(wonBefore) === t.id ? 1 : 0) : 0;
-    return { ...t, points: t.points + add, wins: t.wins + w };
+    return { ...t, points: t.points + add, wins: t.wins + w, fix: add };
   }));
-  return { ...data, drivers, teams, last: { ...last, results }, corrections, corrected: true };
+  // Who changed places because of it (Jolpica's place -> the corrected one).
+  const moves = (rows, prev, id) => rows.map((r) => ({ id: r[id], name: r.name || r.code, code: r.code, from: prev.find((p) => p[id] === r[id])?.pos ?? null, to: r.pos })).filter((m) => m.from && m.from !== m.to);
+  const moved = { drivers: moves(drivers, data.drivers, 'code'), teams: moves(teams, data.teams, 'id') };
+  return { ...data, drivers, teams, last: { ...last, results }, corrections: corrections(), corrected: true, moved };
 }
 
 /**
@@ -205,13 +240,13 @@ function applyFix(data, fix) {
  *   corrected: true if Jolpica didn't have them yet,
  *   stewards: { event, decisions } for a few days after a race (the live tally applies them too) }
  */
-export async function standings({ force = false, schedule = null } = {}) {
+export async function standings({ force = false, schedule = null, state = null } = {}) {
   const data = await jolpica({ force });
   if (!data.drivers?.length || !raceRecently(schedule, data.last)) return data;
   const sw = await stewards();
-  const out = { ...data, stewards: sw.event ? { event: sw.event, decisions: sw.decisions } : null };
-  const fix = await stewardsFix(data, sw);
-  return fix ? { ...applyFix(data, fix), stewards: out.stewards } : out;
+  const list = sw.event ? { event: sw.event, decisions: sw.decisions } : null;
+  const fix = await findFix(data, sw, state);
+  return { ...(fix ? applyFix(data, fix) : data), stewards: list };
 }
 
 /**
@@ -220,8 +255,8 @@ export async function standings({ force = false, schedule = null } = {}) {
  * corrections, drivers: [{ ..., prev, gained }], teams: [...], sprint }
  * Older rounds are kept 6 hours, the latest 10 minutes.
  */
-export async function roundReport(n, { schedule = null } = {}) {
-  const cur = await standings({ schedule });
+export async function roundReport(n, { schedule = null, state = null } = {}) {
+  const cur = await standings({ schedule, state });
   if (!cur.drivers?.length) throw new Error(cur.error || 'no standings yet');
   const season = cur.season;
   const latest = cur.last?.round ?? cur.round;

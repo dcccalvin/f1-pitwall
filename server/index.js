@@ -457,12 +457,12 @@ const server = http.createServer(async (req, res) => {
       // Drivers' championship and the last race's result (Jolpica), for your favourite driver.
       // With the stewards' decisions from the FIA's documents for a few days after a race.
       const sch = await schedule().catch(() => null);
-      return sendJson(res, 200, await standings({ force: url.searchParams.has('fresh'), schedule: sch }));
+      return sendJson(res, 200, await standings({ force: url.searchParams.has('fresh'), schedule: sch, state: timeline.state }));
     }
     if (url.pathname === '/api/round') {
       // How a round ended: its result and both championships after it (the last race if no round is given).
       const sch = await schedule().catch(() => null);
-      try { return sendJson(res, 200, await roundReport(url.searchParams.get('n'), { schedule: sch })); } catch (e) { return sendJson(res, 502, { error: e.message }); }
+      try { return sendJson(res, 200, await roundReport(url.searchParams.get('n'), { schedule: sch, state: timeline.state })); } catch (e) { return sendJson(res, 502, { error: e.message }); }
     }
     if (url.pathname === '/api/schedule') {
       try { return sendJson(res, 200, await schedule()); } catch (e) { return sendJson(res, 200, { sessions: [], error: e.message }); }
