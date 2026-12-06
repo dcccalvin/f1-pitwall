@@ -1,6 +1,9 @@
 // Podium mascots: a bit of personality for a driver's podium. Verstappen's is a sloth: Daniel
 // Ricciardo started comparing Max to Sid, the sloth from Ice Age, fans have brought Sid
 // banners to the Red Bull Ring since, and Max laughed about it on his Team Redline stream.
+// The sloth here is Pit Wall's own drawing. Your own picture for any driver goes in the
+// mascots/ folder (VER.png, NOR.gif, ...; not in git) and is used instead (/api/mascots).
+import { esc } from './format.js';
 
 export const MASCOTS = {
   VER: {
@@ -89,4 +92,9 @@ export function slothSvg(pose = 'peek', place = null) {
     <ellipse cx="74" cy="68" rx="11.5" ry="7" fill="${FUR_D}"/>
     ${claws(26, 71)}${claws(74, 71)}
   </svg>`;
+}
+
+/** The mascot's picture: your own if you gave one, else Pit Wall's drawing. */
+export function mascotArt(m, pose, place) {
+  return m.img ? `<img class="mascot-img" src="${esc(m.img)}" alt="" draggable="false">` : slothSvg(pose, place);
 }
