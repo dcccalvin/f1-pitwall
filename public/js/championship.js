@@ -47,6 +47,9 @@ export function liveStandings(state, standings, schedule, { history = null, stew
   const before = new Map(counted ? standings.last.results.map((r) => [r.code, r.points]) : []);
   const wonBefore = counted ? standings.last.results.find((r) => r.pos === 1)?.code : null;
   const result = classify(state, { history, stewards });
+  // Once Jolpica has the race, its result is the official one: only a stewards' decision the
+  // feed never carried can make it out of date.
+  if (counted && !result.post.length) return null;
   const pts = sprint ? SPRINT_POINTS : RACE_POINTS;
   const lines = state.TimingData?.Lines || {};
   const dl = state.DriverList || {};
