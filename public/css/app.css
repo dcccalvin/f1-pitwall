@@ -891,6 +891,8 @@ body[data-track="red"] .status-pill .flagicon { animation: beacon 1.1s var(--eas
 .pc-legend button span { color: var(--text-3); font-weight: 500; font-variant-numeric: tabular-nums; }
 .pc-legend button i { width: 12px; height: 3px; background: var(--tc); }
 .pc-legend button.sel { color: var(--text); }
+.pc-del { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-3); cursor: help; }
+.pc-del i { width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.6px var(--flag-red); }
 .pc-chart { flex: 1; min-height: 140px; position: relative; }
 .pc-chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pc-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-3); font-size: 12.5px; }
