@@ -1330,3 +1330,9 @@ body.replaying .delay-btn { display: none; }
 .ch-sep { color: var(--text-4); }
 .ch-who b .d-pen { font-size: 9px; padding: 1px 4px; margin-left: 5px; }
 .ch-add.minus { color: var(--down); }
+.d-pen.late { color: #fff; background: var(--flag-red); box-shadow: none; cursor: help; }
+.rs-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.rs-case .rs-pen { color: var(--flag-red); font-weight: 650; }
+.rs-case .rs-nfa { color: var(--up); }
+.rs-case small { color: var(--text-3); font-weight: 400; margin-left: 4px; }
+.rs-tl small, .rs-tl a { color: var(--text-3); }

@@ -8,6 +8,7 @@ import { avatar } from '../media.js';
 import { penalties } from '../penalties.js';
 import { investigations, STATUS_LABEL } from '../investigations.js';
 import { raceGaps } from '../racegaps.js';
+import { classify, settledBy } from '../classification.js';
 import { STAR, isFavourite } from '../favourite.js';
 import { ord, liveStandings } from '../championship.js';
 import { trackLimits, summary as limitsSummary } from '../tracklimits.js';
@@ -233,26 +234,25 @@ export class NextUp {
       const t = sec ? Number(sec[1]) * 60 + Number(sec[2]) : null;
       if (t && (!fl || t < fl.t)) fl = { n, t, v, lap: lines[n].BestLapTime.Lap };
     }
-    // Unserved time penalties change the order. Straight after the flag F1's order doesn't
-    // include them yet, so add them; once F1 finalises the result it already has (in Las
-    // Vegas 2026 Leclerc's 10 s dropped him from P6 to P10 in F1's own order), so don't.
-    const official = ['Finalised', 'Ends'].includes(s.SessionStatus?.Status);
-    const owed = Object.fromEntries(order.map((n) => [n, pens[n]?.pending || 0]));
-    const anyOwed = Object.values(owed).some(Boolean);
-    const addOwed = anyOwed && !official;
-    let finalOrder = order;
-    if (addOwed) {
-      const gaps = raceGaps(s);
-      finalOrder = [...order].sort((a, b) => {
-        const ra = lines[a].Retired || lines[a].Stopped, rb = lines[b].Retired || lines[b].Stopped;
-        if (ra !== rb) return ra ? 1 : -1;
-        return (gaps[a] ?? 1e9) + owed[a] - ((gaps[b] ?? 1e9) + owed[b]);
-      });
-    }
+    // The order with the penalties it doesn't have yet: unserved ones (until F1 finalises
+    // the result, which adds them itself) and the stewards' decisions after the feed closed.
+    const sw = this.store.standings?.stewards;
+    const cls = classify(s, { history: this.store.history, stewards: sw });
+    const official = cls.official;
+    const finalOrder = cls.order;
+    const dsq = new Set(cls.dsq);
+    const owedBy = (n, src) => (cls.extra[n]?.items || []).filter((x) => x.source === src && x.kind !== 'dsq').reduce((a, x) => a + x.secs, 0);
+    const feedOwed = order.some((n) => owedBy(n, 'feed'));
+    const inOrder = official && order.some((n) => pens[n]?.pending);
+    // Each car's time behind the winner, with its added penalty.
+    const gaps = Object.keys(cls.extra).length ? raceGaps(s) : {};
+    const total = (n) => (gaps[n] ?? NaN) + (cls.extra[n]?.secs || 0);
+    // The stewards' documents for this race, to settle cases left "after the race".
+    const outcome = settledBy(s, sw);
     const tl = trackLimits(s);
     const tls = limitsSummary(tl);
     const favNum = this.store.favNum();
-    const key = `res|${finalOrder.join(',')}|${order.map((n) => lines[n]?.GapToLeader).join(',')}|${cases.length}|${tls.deleted}|${tls.flagged.length}|${this.store.selected}|${document.body.dataset.theme}|${favNum}|${this.store.standings?.generated}`;
+    const key = `res|${finalOrder.join(',')}|${order.map((n) => lines[n]?.GapToLeader).join(',')}|${cases.map((x) => outcome(x)?.doc ?? '-').join(',')}|${tls.deleted}|${tls.flagged.length}|${this.store.selected}|${document.body.dataset.theme}|${favNum}|${this.store.standings?.generated}`;
     if (key === this.drawn) return;
     this.drawn = key;
     el.classList.add('hub');
@@ -261,8 +261,12 @@ export class NextUp {
       const l = lines[n];
       if (l.Retired) return 'DNF';
       if (l.Stopped) return 'Stopped';
+      if (dsq.has(n)) return 'Disqualified';
       const g = String(l.GapToLeader || '');
       if (finalOrder[0] === n) return 'Winner';
+      const lead = finalOrder[0];
+      // A penalty moves the gap: work it out again from the race time (cars on the lead lap).
+      if ((cls.extra[n] || cls.extra[lead]) && !/L/i.test(g) && Number.isFinite(total(n) - total(lead))) return `+${(total(n) - total(lead)).toFixed(3)}`;
       const lapped = /^(\d+)\s*L$/i.exec(g);
       if (lapped) return `+${lapped[1]} lap${lapped[1] === '1' ? '' : 's'}`;
       return g || '–';
@@ -277,14 +281,19 @@ export class NextUp {
       const l = lines[n];
       const grid = Number(app[n]?.GridPos) || null;
       const pos = i + 1;
-      const moved = grid && !l.Retired ? grid - pos : null;
+      const moved = grid && !l.Retired && !dsq.has(n) ? grid - pos : null;
       const chg = moved > 0 ? `<span class="nu-chg up">▲${moved}</span>` : moved < 0 ? `<span class="nu-chg down">▼${-moved}</span>` : '<span class="nu-chg">–</span>';
-      const pen = owed[n] ? `<span class="d-pen" title="${official ? 'Time penalty, already in the official order' : 'Time penalty not served: added to the order here'}">+${owed[n]}s</span>` : '';
-      const open = cases.some((x) => x.cars.some((c) => c.num === n)) ? '<span class="d-inv after" title="Still with the stewards">INV</span>' : '';
+      const late = (cls.extra[n]?.items || []).filter((x) => x.source === 'stewards');
+      const pen = [
+        owedBy(n, 'feed') ? `<span class="d-pen" title="Time penalty not served: added to the order here">+${owedBy(n, 'feed')}s</span>` : '',
+        official && pens[n]?.pending ? `<span class="d-pen" title="Time penalty, already in the official order">+${pens[n].pending}s</span>` : '',
+        ...late.map((x) => `<span class="d-pen late" title="The stewards after the race: ${esc(x.decision || '')} (FIA document ${esc(x.doc)})">${x.kind === 'dsq' ? 'DSQ' : `+${x.secs}s`}</span>`),
+      ].join('');
+      const open = cases.some((x) => !outcome(x) && x.cars.some((c) => c.num === n)) ?'<span class="d-inv after" title="Still with the stewards">INV</span>' : '';
       const t = tl[n];
       const bw = t?.bw.some((x) => x.limits) ? `<span class="bw-flag" title="Black-and-white flag for track limits (${t.strikes} strikes${t.penalties.length ? `, then a ${t.penalties.map((x) => x.text.toLowerCase()).join(' and a ')}` : ''})"></span>` : '';
-      return `<div class="rs-row${this.store.selected === n ? ' mine' : ''}${n === favNum ? ' fav' : ''}${l.Retired || l.Stopped ? ' out' : ''}" data-select="${esc(n)}" style="--tc:${teamColor(d)}">
-        <span class="rs-pos">${l.Retired || l.Stopped ? '–' : pos}</span>${avatar(d, 'av av-sm')}<b>${n === favNum ? STAR : ''}${esc(d.Tla || n)}</b><span class="rs-team">${esc(d.TeamName || '')}</span><span class="rs-tags">${pen}${open}${bw}</span>
+      return `<div class="rs-row${this.store.selected === n ? ' mine' : ''}${n === favNum ? ' fav' : ''}${l.Retired || l.Stopped || dsq.has(n) ? ' out' : ''}" data-select="${esc(n)}" style="--tc:${teamColor(d)}">
+        <span class="rs-pos">${l.Retired || l.Stopped || dsq.has(n) ? '–' : pos}</span>${avatar(d, 'av av-sm')}<b>${n === favNum ? STAR : ''}${esc(d.Tla || n)}</b><span class="rs-team">${esc(d.TeamName || '')}</span><span class="rs-tags">${pen}${open}${bw}</span>
         <span class="rs-grid">${grid ? `P${grid}` : ''}</span>${chg}<span class="rs-gap">${esc(gapText(n))}</span>
         <span class="rs-stops">${esc(l.NumberOfPitStops ?? '')}</span><span class="rs-best${fl?.n === n ? ' purple' : ''}">${esc(l.BestLapTime?.Value || '')}</span></div>`;
     }).join('');
@@ -296,30 +305,40 @@ export class NextUp {
       const pos = finalOrder.indexOf(favNum) + 1;
       const grid = Number(app[favNum]?.GridPos) || null;
       const out = l.Retired || l.Stopped;
-      const bits = [out ? `${esc(d.Tla || favNum)} retired${l.NumberOfLaps ? ` after ${esc(l.NumberOfLaps)} laps` : ''}` : `${esc(d.Tla || favNum)} finished <b>P${pos}</b>`];
+      const bits = [dsq.has(favNum) ? `${esc(d.Tla || favNum)} was <b>disqualified</b>` : out ? `${esc(d.Tla || favNum)} retired${l.NumberOfLaps ? ` after ${esc(l.NumberOfLaps)} laps` : ''}` : `${esc(d.Tla || favNum)} finished <b>P${pos}</b>`];
       if (grid) bits.push(`started P${grid}${!out && grid !== pos ? ` (${grid > pos ? `up ${grid - pos}` : `down ${pos - grid}`})` : ''}`);
       if (l.NumberOfPitStops != null) bits.push(`${esc(l.NumberOfPitStops)} stop${Number(l.NumberOfPitStops) === 1 ? '' : 's'}`);
       if (l.BestLapTime?.Value) bits.push(`best lap ${esc(l.BestLapTime.Value)}${fl?.n === favNum ? ' (fastest)' : ''}`);
       const gone = tl[favNum]?.laps.filter((e) => !e.reinstated).length;
       if (gone) bits.push(`${gone} lap${gone === 1 ? '' : 's'} deleted${tl[favNum].bw.some((x) => x.limits) ? ', black-and-white flag' : ''}`);
-      const ch = liveStandings(s, this.store.standings, this.store.schedule)?.rows.get(d.Tla);
+      const ch = liveStandings(s, this.store.standings, this.store.schedule, { history: this.store.history, stewards: sw })?.rows.get(d.Tla);
       if (ch) bits.push(`+${ch.add} pts → ${ord(ch.newPos)} in the championship (${ch.now} pts)`);
       favLine = `<p class="rs-fav" data-select="${esc(favNum)}">${STAR}<span>${bits.join(' · ')}</span></p>`;
     }
-    const changed = addOwed ? finalOrder.map((n, i) => ({ n, from: order.indexOf(n) + 1, to: i + 1 })).filter((x) => x.from !== x.to) : [];
     const name = s.SessionInfo?.Meeting?.Name || '';
     el.innerHTML = `<div class="nu rs">
-      <div class="rs-head"><div><div class="nu-k">${official ? 'Official result' : 'Provisional result'}${addOwed ? ' · time penalties added' : anyOwed ? ' · includes time penalties' : ''}</div>
+      <div class="rs-head"><div><div class="nu-k">${cls.post.length ? 'Result with the stewards\' later decisions' : official ? 'Official result' : 'Provisional result'}${feedOwed ? ' · time penalties added' : inOrder ? ' · includes time penalties' : ''}</div>
         <div class="nu-title">${esc(name)}${name ? ' · ' : ''}<b>${esc(s.SessionInfo?.Name || 'Race')}</b>${s.LapCount?.TotalLaps ? ` · ${esc(s.LapCount.TotalLaps)} laps` : ''}</div></div>
-        <button class="btn" data-hub="show">Show timing</button></div>
+        <div class="rs-btns"><button class="btn" data-show-panel="champ">Standings after it</button><button class="btn" data-hub="show">Show timing</button></div></div>
       <div class="rs-podium">${[podium[1], podium[0], podium[2]].filter(Boolean).join('')}</div>
       ${favLine}
       ${fl ? `<p class="rs-fl"><span class="rs-flag">Fastest lap</span> <b data-select="${esc(fl.n)}">${esc(who(fl.n).Tla || fl.n)}</b> ${esc(fl.v)}${fl.lap ? ` · lap ${esc(fl.lap)}` : ''}</p>` : ''}
       ${tls.deleted ? `<p class="rs-tl"><span class="rs-flag tl">Track limits</span> ${tls.deleted} lap${tls.deleted === 1 ? '' : 's'} deleted${tls.top.length ? ` · most: ${tls.top.slice(0, 3).map((x) => `<b data-select="${esc(x.num)}">${esc(x.tla)}</b> ${x.n}`).join(', ')}` : ''}${tls.flagged.length ? ` · black-and-white flag: ${tls.flagged.map(esc).join(', ')}` : ''}${tls.penalised.length ? ` · penalised: ${tls.penalised.map(esc).join(', ')}` : ''}</p>` : ''}
-      ${changed.length ? `<p class="nu-note">Time penalties added: ${changed.map((x) => `${esc(who(x.n).Tla || x.n)} P${x.from} → P${x.to}`).join(', ')}.</p>` : ''}
+      ${cls.changed.length ? `<p class="nu-note">Places changed by penalties: ${cls.changed.map((x) => `${esc(who(x.num).Tla || x.num)} P${x.from} → P${x.to}`).join(', ')}.</p>` : ''}
       <div class="rs-table"><div class="rs-row rs-th"><span class="rs-pos">Pos</span><span></span><b>Driver</b><span class="rs-team"></span><span class="rs-tags"></span><span class="rs-grid">Grid</span><span class="nu-chg">+/−</span><span class="rs-gap">Gap</span><span class="rs-stops">Stops</span><span class="rs-best">Best lap</span></div>${rows}</div>
-      ${cases.length ? `<div class="nu-why"><h4>Still with the stewards</h4>${cases.map((x) => `<div class="rs-case"><b>${x.cars.map((c) => esc(c.tla)).join(' & ')}</b><span>${esc(STATUS_LABEL[x.status])}</span><em>${esc(x.reason || 'Incident')}${x.where ? ` · ${esc(x.where.toLowerCase())}` : ''}</em></div>`).join('')}
-        <p class="nu-note">These can still change the result.</p></div>` : ''}
+      ${this.#cases(cases, outcome, who)}
+    </div>`;
+  }
+
+  /** Cases the stewards took after the race: settled (from the FIA's documents) or still open. */
+  #cases(cases, outcome, who) {
+    if (!cases.length) return '';
+    const settled = cases.map((x) => ({ x, d: outcome(x) })).filter((c) => c.d);
+    const open = cases.filter((x) => !settled.some((c) => c.x === x));
+    const row = (x, right) => `<div class="rs-case"><b>${x.cars.map((c) => esc(c.tla)).join(' & ')}</b>${right}<em>${esc(x.reason || 'Incident')}${x.where ? ` · ${esc(x.where.toLowerCase())}` : ''}</em></div>`;
+    return `<div class="nu-why">
+      ${settled.length ? `<h4>The stewards decided</h4>${settled.map(({ x, d }) => row(x, `<span class="${d.penalty ? 'rs-pen' : 'rs-nfa'}" title="${esc(d.title)}">${esc((d.decision || 'Decided').replace(/\.$/, ''))} <small>FIA document ${esc(d.doc)}</small></span>`)).join('')}` : ''}
+      ${open.length ? `<h4>Still with the stewards</h4>${open.map((x) => row(x, `<span>${esc(STATUS_LABEL[x.status])}</span>`)).join('')}<p class="nu-note">These can still change the result.</p>` : ''}
     </div>`;
   }
 
