@@ -1385,3 +1385,7 @@ body.replaying .delay-btn { display: none; }
 @keyframes ms-say-out { to { opacity: 0; } }
 .ms-say b { display: block; font-size: 17px; font-weight: 800; }
 .ms-say span { display: block; margin-top: 3px; color: var(--text-2); font-size: 13px; }
+@media (max-width: 700px) {
+  .ms-drop { right: 6vw; }
+  .ms-say { right: -2vw; bottom: auto; top: calc(100% + 6px); min-width: 0; width: 66vw; max-width: 300px; }
+}
