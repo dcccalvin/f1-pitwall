@@ -19,6 +19,7 @@ import { Simulator } from './simulator.js';
 import { Replayer, describe } from './replay.js';
 import { nextUp } from './weekend.js';
 import { standings } from './standings.js';
+import { setStewardsCache } from './stewards.js';
 import { Transcriber } from './transcribe.js';
 import { KeepAwake } from './keepawake.js';
 import { sessionPhase, sessionStartUtc, sessionOver } from '../public/js/format.js';
@@ -35,6 +36,7 @@ timestampLogs(); // logs\pitwall.log (start.cmd --background): every line says w
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
 const cacheDir = path.join(root, 'cache');
+setStewardsCache(path.join(cacheDir, 'fia')); // the FIA decision documents' text, read once
 const recordingsDir = path.join(root, 'recordings');
 const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 
@@ -453,7 +455,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/standings') {
       // Drivers' championship and the last race's result (Jolpica), for your favourite driver.
-      return sendJson(res, 200, await standings({ force: url.searchParams.has('fresh') }));
+      // With the stewards' decisions from the FIA's documents for a few days after a race.
+      const sch = await schedule().catch(() => null);
+      return sendJson(res, 200, await standings({ force: url.searchParams.has('fresh'), schedule: sch }));
     }
     if (url.pathname === '/api/schedule') {
       try { return sendJson(res, 200, await schedule()); } catch (e) { return sendJson(res, 200, { sessions: [], error: e.message }); }
