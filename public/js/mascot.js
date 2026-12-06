@@ -98,3 +98,10 @@ export function slothSvg(pose = 'peek', place = null) {
 export function mascotArt(m, pose, place) {
   return m.img ? `<img class="mascot-img" src="${esc(m.img)}" alt="" draggable="false">` : slothSvg(pose, place);
 }
+
+/** A mascot peeking over a podium card (empty when there is none, or they're switched off). */
+export function podiumPeek(code, place, custom) {
+  const m = mascotsOn() ? mascotFor(code, custom) : null;
+  if (!m) return '';
+  return `<span class="rs-mascot${m.img ? ' own' : ''}" title="${esc(m.sloth ? `${code}'s ${m.name}: ${m.why}` : `${code}'s mascot`)}">${mascotArt(m, 'peek', place)}</span>`;
+}

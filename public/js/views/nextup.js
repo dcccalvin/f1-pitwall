@@ -9,6 +9,7 @@ import { penalties } from '../penalties.js';
 import { investigations, STATUS_LABEL } from '../investigations.js';
 import { raceGaps } from '../racegaps.js';
 import { classify, settledBy } from '../classification.js';
+import { podiumPeek, mascotsOn } from '../mascot.js';
 import { STAR, isFavourite } from '../favourite.js';
 import { ord, liveStandings } from '../championship.js';
 import { trackLimits, summary as limitsSummary } from '../tracklimits.js';
@@ -385,7 +386,7 @@ export class NextUp {
     const tl = trackLimits(s);
     const tls = limitsSummary(tl);
     const favNum = this.store.favNum();
-    const key = `res|${finalOrder.join(',')}|${order.map((n) => lines[n]?.GapToLeader).join(',')}|${cases.map((x) => outcome(x)?.doc ?? '-').join(',')}|${tls.deleted}|${tls.flagged.length}|${this.store.selected}|${document.body.dataset.theme}|${favNum}|${this.store.standings?.generated}`;
+    const key = `res|${mascotsOn()}|${JSON.stringify(this.store.mascots)}|${finalOrder.join(',')}|${order.map((n) => lines[n]?.GapToLeader).join(',')}|${cases.map((x) => outcome(x)?.doc ?? '-').join(',')}|${tls.deleted}|${tls.flagged.length}|${this.store.selected}|${document.body.dataset.theme}|${favNum}|${this.store.standings?.generated}`;
     if (key === this.drawn) return;
     this.drawn = key;
     el.classList.add('hub');
@@ -407,7 +408,7 @@ export class NextUp {
     const podium = finalOrder.slice(0, 3).map((n, i) => {
       const d = who(n);
       return `<div class="rs-pod p${i + 1}${n === favNum ? ' fav' : ''}" data-select="${esc(n)}" style="--tc:${teamColor(d)}">
-        <span class="rs-place">${i + 1}</span>${avatar(d, 'av')}<b>${esc(d.Tla || n)}</b><small>${esc(d.TeamName || '')}</small><em>${esc(gapText(n))}</em></div>`;
+        ${podiumPeek(d.Tla, i + 1, this.store.mascots)}<span class="rs-place">${i + 1}</span>${avatar(d, 'av')}<b>${esc(d.Tla || n)}</b><small>${esc(d.TeamName || '')}</small><em>${esc(gapText(n))}</em></div>`;
     });
     const rows = finalOrder.map((n, i) => {
       const d = who(n);
@@ -453,7 +454,7 @@ export class NextUp {
       <div class="rs-head"><div><div class="nu-k">${cls.post.length ? 'Result with the stewards\' later decisions' : official ? 'Official result' : 'Provisional result'}${feedOwed ? ' · time penalties added' : inOrder ? ' · includes time penalties' : ''}</div>
         <div class="nu-title">${esc(name)}${name ? ' · ' : ''}<b>${esc(s.SessionInfo?.Name || 'Race')}</b>${s.LapCount?.TotalLaps ? ` · ${esc(s.LapCount.TotalLaps)} laps` : ''}</div></div>
         <div class="rs-btns"><button class="btn" data-show-panel="champ">Standings after it</button><button class="btn" data-hub="show">Show timing</button></div></div>
-      <div class="rs-podium">${[podium[1], podium[0], podium[2]].filter(Boolean).join('')}</div>
+      <div class="rs-podium${podium.some((x) => x.includes('rs-mascot')) ? ' with-mascot' : ''}">${[podium[1], podium[0], podium[2]].filter(Boolean).join('')}</div>
       ${favLine}
       ${fl ? `<p class="rs-fl"><span class="rs-flag">Fastest lap</span> <b data-select="${esc(fl.n)}">${esc(who(fl.n).Tla || fl.n)}</b> ${esc(fl.v)}${fl.lap ? ` · lap ${esc(fl.lap)}` : ''}</p>` : ''}
       ${tls.deleted ? `<p class="rs-tl"><span class="rs-flag tl">Track limits</span> ${tls.deleted} lap${tls.deleted === 1 ? '' : 's'} deleted${tls.top.length ? ` · most: ${tls.top.slice(0, 3).map((x) => `<b data-select="${esc(x.num)}">${esc(x.tla)}</b> ${x.n}`).join(', ')}` : ''}${tls.flagged.length ? ` · black-and-white flag: ${tls.flagged.map(esc).join(', ')}` : ''}${tls.penalised.length ? ` · penalised: ${tls.penalised.map(esc).join(', ')}` : ''}</p>` : ''}

@@ -1354,3 +1354,14 @@ body.replaying .delay-btn { display: none; }
   .rs-row.rr-row { grid-template-columns: 26px 22px 40px auto 40px 30px minmax(0, 1fr) 30px; }
 }
 @container (max-width: 860px) { .rr-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* ================================================================ podium mascot (Verstappen's sloth, see mascot.js) */
+/* Peeking over the podium card, paws over its top edge. */
+.rs-pod { position: relative; }
+.rs-podium.with-mascot { margin-top: 40px; }
+.rs-mascot { position: absolute; top: 0; right: 8px; width: 60px; transform: translateY(-88%); cursor: help; z-index: 1; }
+.rs-mascot .sloth { display: block; width: 100%; height: auto; transform-origin: 50% 90%; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35)); }
+.rs-pod:hover .rs-mascot .sloth { animation: ms-nod 1.8s ease-in-out; }
+@keyframes ms-nod { 50% { transform: rotate(-7deg) translateY(-2px); } }
+.rs-mascot.own { width: 64px; transform: translateY(-80%); }
+.rs-mascot .mascot-img { display: block; width: 100%; height: 54px; object-fit: contain; object-position: bottom; }
