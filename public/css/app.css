@@ -363,6 +363,11 @@ body[data-track="red"] .trk-main { stroke: var(--flag-red); }
 .chip.penalty { color: var(--flag-red); box-shadow: inset 0 0 0 1px var(--flag-red); }
 .chip.investigation { color: var(--yellow); box-shadow: inset 0 0 0 1px var(--yellow); }
 .chip.limits { color: var(--purple); box-shadow: inset 0 0 0 1px var(--purple); }
+.chip.bw { color: var(--text); }
+.chip.bw::before { content: ''; display: inline-block; width: 9px; height: 7px; margin-right: 4px; vertical-align: -1px; background: linear-gradient(135deg, #fff 50%, #111 50%); box-shadow: 0 0 0 1px var(--line-3); }
+/* Which track-limits strike a deleted lap was, or that it was given back */
+.rc-tag { margin-left: 8px; font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--purple); white-space: nowrap; }
+.rc-tag.back { color: var(--green); }
 
 /* moments */
 .moment { display: grid; grid-template-columns: 14px 1fr auto; gap: 12px; align-items: baseline; padding: 10px 14px; border-bottom: var(--rule) solid var(--line); }

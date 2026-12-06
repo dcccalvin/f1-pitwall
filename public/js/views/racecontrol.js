@@ -1,5 +1,6 @@
 // Race control messages, newest first, with flag/penalty chips and toasts for big moments.
-import { esc, sessionLocalTime, trackLocalToUtc } from '../format.js';
+import { esc, sessionLocalTime, trackLocalToUtc, sessionKind } from '../format.js';
+import { trackLimits } from '../tracklimits.js';
 
 function classify(m) {
   const msg = m.Message || '';
@@ -12,7 +13,7 @@ function classify(m) {
     if (f === 'RED') return ['red', 'Red flag'];
     if (f === 'BLUE') return ['blue', 'Blue'];
     if (f === 'CHEQUERED') return ['chequered', 'Chequered'];
-    if (f === 'BLACK AND WHITE') return ['', 'Black/white'];
+    if (f === 'BLACK AND WHITE') return ['bw', 'Black/white'];
     return ['', f || 'Flag'];
   }
   if (m.Category === 'SafetyCar' || /SAFETY CAR/.test(msg)) return ['sc', /VIRTUAL/.test(msg) || m.Mode === 'VIRTUAL SAFETY CAR' ? 'VSC' : 'Safety car'];
@@ -26,6 +27,9 @@ function classify(m) {
 }
 
 const isBlue = (m) => m.Category === 'Flag' && m.Flag === 'BLUE';
+const isDeleted = (m) => /^CAR \d+ .*\bDELETED\b/.test(m.Message || '');
+// Runs of these collapse into one line (blue flags late in a race; deleted laps in practice).
+const GROUP = { blue: { min: 2, chip: 'blue', label: 'Blue flags', what: (n) => `${n} blue flags` }, del: { min: 3, chip: 'limits', label: 'Track limits', what: (n) => `${n} laps deleted` } };
 const linkCars = (text) => esc(text).replace(/\b(\d{1,2}) \(([A-Z]{3})\)/g, '<span class="rc-car" data-select="$1" title="Follow $2">$1 ($2)</span>');
 
 export class RaceControl {
@@ -68,24 +72,39 @@ export class RaceControl {
     const mineRe = sel ? new RegExp(String.raw`\b${sel} \([A-Z]{3}\)`) : null;
     const isMine = (m) => !!mineRe && mineRe.test(m.Message || '');
 
-    // Blue flags come in dozens late in a race: runs of them collapse into one line.
+    // Blue flags come in dozens late in a race, deleted laps in practice: runs of them
+    // collapse into one line.
     const items = [];
     msgs.slice().reverse().forEach((m, i) => {
       const last = items.at(-1);
-      if (isBlue(m) && last?.blue) last.msgs.push({ m, i });
-      else items.push(isBlue(m) ? { blue: true, msgs: [{ m, i }] } : { m, i });
+      const kind = isBlue(m) ? 'blue' : isDeleted(m) ? 'del' : null;
+      if (kind && last?.kind === kind) last.msgs.push({ m, i });
+      else items.push(kind ? { kind, msgs: [{ m, i }] } : { m, i });
     });
+
+    // Which strike each deletion was, and whether the stewards gave it back.
+    const tl = trackLimits(this.store.state);
+    const race = sessionKind(this.store.state) === 'race';
+    const tag = (m) => {
+      if (!isDeleted(m)) return '';
+      const e = tl[/^CAR (\d+)/.exec(m.Message)[1]]?.laps.find((x) => x.utc === m.Utc && x.text === m.Message.trim());
+      if (!e) return '';
+      if (e.reinstated) return '<span class="rc-tag back">Reinstated</span>';
+      if (e.next) return '<span class="rc-tag" title="The lap after: the same offence">Next lap</span>';
+      return race && e.strike ? `<span class="rc-tag" title="Track-limits offences so far: three bring the black-and-white flag">Strike ${e.strike}</span>` : '';
+    };
 
     const row = ({ m, i }) => {
       const [cls, label] = classify(m);
       const time = m.Utc ? sessionLocalTime(m.Utc, off) : '';
       return `<div class="rc${i < fresh && !first ? ' fresh' : ''}${isMine(m) ? ' mine' : ''}">
         <div class="rc-time">${m.Lap ? `<b>Lap ${esc(m.Lap)}</b>` : ''}${esc(time)}</div>
-        <div class="rc-msg"><span class="chip ${cls}">${esc(label)}</span>${linkCars(m.Message)}</div>
+        <div class="rc-msg"><span class="chip ${cls}">${esc(label)}</span>${linkCars(m.Message)}${tag(m)}</div>
       </div>`;
     };
 
     const group = (it) => {
+      const g = GROUP[it.kind];
       const ms = it.msgs.map((x) => x.m); // newest first
       const key = ms.at(-1).Utc || '';
       const open = this.open.has(key);
@@ -101,14 +120,14 @@ export class RaceControl {
       const fresh_ = !first && it.msgs.some((x) => x.i < fresh);
       return `<div class="rc rc-group${open ? ' open' : ''}${fresh_ ? ' fresh' : ''}${ms.some(isMine) ? ' mine' : ''}" data-group="${esc(key)}" title="${open ? 'Hide' : 'Show'} each message">
         <div class="rc-time">${lapA ? `<b>Lap ${esc(lapA)}${lapB && lapB !== lapA ? `–${esc(lapB)}` : ''}</b>` : ''}${esc(t1)}${t2 !== t1 ? `–${esc(t2)}` : ''}</div>
-        <div class="rc-msg"><span class="chip blue">Blue flags</span><b>${ms.length} blue flags</b> · ${who}<span class="rc-more">${open ? 'Hide' : 'Show all'}</span></div>
+        <div class="rc-msg"><span class="chip ${g.chip}">${g.label}</span><b>${g.what(ms.length)}</b> · ${who}<span class="rc-more">${open ? 'Hide' : 'Show all'}</span></div>
       </div>${open ? `<div class="rc-sub">${it.msgs.map(row).join('')}</div>` : ''}`;
     };
 
     this.root.innerHTML = items.map((it) => {
-      if (!it.blue) return row(it);
-      if (!this.blue.checked) return '';
-      return it.msgs.length === 1 ? row(it.msgs[0]) : group(it);
+      if (!it.kind) return row(it);
+      if (it.kind === 'blue' && !this.blue.checked) return '';
+      return it.msgs.length < GROUP[it.kind].min ? it.msgs.map(row).join('') : group(it);
     }).join('');
     if (fresh > 0) this.store.notify('control');
   }
