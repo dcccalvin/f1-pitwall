@@ -7,6 +7,7 @@
 //     time   lap time in seconds or null (out laps etc.)
 //     pb / purple   personal best / fastest overall at the time
 //     pit    the lap included a pit stop or pit exit
+//     sc     run (at least partly) under a safety car, VSC or red flag: not a pace lap
 //     comp   tyre compound on that lap   pos / gap   position and gap to leader after it
 
 const lapSeconds = (s) => {
@@ -14,6 +15,9 @@ const lapSeconds = (s) => {
   const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(s.trim());
   return m ? (m[1] ? Number(m[1]) * 60 : 0) + Number(m[2]) : null;
 };
+
+// Track status codes that neutralise the race: safety car, red flag, VSC, VSC ending.
+const NEUTRAL = new Set(['4', '5', '6', '7']);
 
 export const gapSeconds = (g) => {
   if (g == null || g === '') return null;
@@ -39,7 +43,14 @@ export class LapHistory {
     this.sessionKey = sessionKey;
     this.laps = {};
     this.pitting = {};
+    this.neutralTo = 0; // when the last safety car / VSC / red flag ended (Infinity: still on)
     this.version = 0;
+  }
+
+  #trackStatus(t, status) {
+    if (status == null) return;
+    if (NEUTRAL.has(String(status))) this.neutralTo = Infinity;
+    else if (this.neutralTo === Infinity) this.neutralTo = t;
   }
 
   /** Feed every message after it has been applied to `state`. `topic` '__init' = full state. */
@@ -47,8 +58,10 @@ export class LapHistory {
     if (topic === '__init') {
       const key = state?.SessionInfo?.Key ?? null;
       if (key !== this.sessionKey) this.reset(key);
+      this.#trackStatus(t, state?.TrackStatus?.Status);
       return;
     }
+    if (topic === 'TrackStatus') return this.#trackStatus(t, data?.Status);
     if (topic !== 'TimingData' || !data?.Lines) return;
     for (const [num, l] of Object.entries(data.Lines)) {
       if (!l || typeof l !== 'object') continue;
@@ -59,9 +72,11 @@ export class LapHistory {
       if (l.NumberOfLaps !== undefined) {
         const lap = Number(l.NumberOfLaps);
         if (!lap || (arr.length && arr.at(-1).lap >= lap)) continue;
+        // Neutralised if a safety car / VSC / red flag was still on after this lap began.
+        const began = arr.length ? arr.at(-1).t : t - 150000;
         arr.push({
           lap, t, time: lapSeconds(lt), pb: !!l.LastLapTime?.PersonalFastest, purple: !!l.LastLapTime?.OverallFastest,
-          pit: !!this.pitting[num] || !!l.PitOut, comp: compoundNow(state, num),
+          pit: !!this.pitting[num] || !!l.PitOut, sc: this.neutralTo > began, comp: compoundNow(state, num),
           pos: Number(line.Position) || null, gap: gapSeconds(line.GapToLeader),
         });
         this.pitting[num] = !!line.InPit;
