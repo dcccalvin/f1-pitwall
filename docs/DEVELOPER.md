@@ -98,10 +98,11 @@ server/
   standings.js            Drivers' and constructors' standings and the last race's result (Jolpica)
   transcribe.js           Team radio -> text with a local Whisper model (queue, cache, model loading)
   keepawake.js            Holds off sleep while a live session is on (Windows: SetThreadExecutionState via PowerShell; macOS: caffeinate)
+  config.js               Reads config.json and environment variables
 
 tools/
   schedule-sessions.ps1   Windows: one scheduled task per remaining session that wakes the PC and runs start.cmd --background
-  config.js               Reads config.json and environment variables
+  check-maps.mjs          npm run check:maps: every circuit with a known direction is drawn the right way round
 
 public/
   index.html              Page skeleton: top bar, every panel's markup (parked until the layout places it), dialogs
@@ -119,12 +120,13 @@ public/
   js/media.js             Driver photos, team logos, car images (F1's public images via /api/img)
   js/favourite.js         Your favourite driver: saved per device, matched by three-letter code, the star icon
   js/championship.js      Points tables, "if it ended now" standings, points left in the season, who can still win
+  js/trackgeo.js          Circuit outline -> screen (MultiViewer's rotation, then y flipped), your turn and mirror, which way each circuit runs
   js/layout.js            Dock layout: columns, tab groups, drag and drop, presets, phone tabs, focus mode
   js/views/
     header.js             Top bar: event, lap / clock / countdowns, track status pill, weather, rain chip
     tower.js              Timing tower (columns, sectors, tyres, gaps, penalties, photos)
     nextup.js             "Up next" between sessions: countdown, forecast, starting grid and why it changed
-    map.js                Track map: outline, cars, grid before the start, follow mode, marshal sectors
+    map.js                Track map: outline, cars, grid before the start, follow mode, marshal sectors, turn and mirror
     driver.js             Driver panel: one followed driver in detail, pit rejoin estimate, quali cut-off, championship
     standings.js          Championship panel: drivers' and constructors' standings, live points, the title fight
     pace.js               Lap time and gap charts
@@ -333,12 +335,13 @@ Full states also arrive on reconnects, delay changes and replay jumps. They are 
 - `penalties.js`: `penalties(state, history)` gives each car's owed time penalty, drive-through or stop-go.
 - `favourite.js`: `isFavourite(fav, num, tla)` for any row you draw, `favouriteNum(fav, driverList)`, and `STAR` (the icon). Match on the three-letter code first: a driver's race number can change between seasons.
 - `championship.js`: `liveStandings(state, standings, schedule)` adds the points each car would score from its current place (races and sprints, from lights out until the round shows up in Jolpica's standings); `pointsLeft(round, schedule)`, `titleRace(rows, left)`, `sessionRound()`, `ord()`. Change `RACE_POINTS` / `SPRINT_POINTS` if the points system changes.
+- `trackgeo.js`: `projector(outline, { turn, mirror }, circuitKey)` turns MultiViewer's circuit coordinates (outline, corners, marshal sectors, GPS positions) into screen coordinates. F1's y axis points up and the screen's down, so the y flip after the rotation is what keeps circuits from coming out mirrored. It also checks the result against `DIRECTION` (which way each circuit runs) and puts a mirrored outline right.
 - `media.js`: `avatar(driver)`, `headshot`, `teamLogo`, `carImage`, `img()`. Images that fail to load remove themselves.
 - `tracker.js`: `EstimatedTracker` (positions from timing loops: `progress()`, `visible()`, `pace()`, `last()`) and `GpsTracker` (F1 TV positions).
 
 ### 7.6 Settings saved per device
 
-All in `localStorage`: `layout, focus, mtab, towerCols, density, theme, accent, delay, selected, driverAlerts, flagAnim, mapFollow, paceMode, radarZoom, radioAuto, radioClean, teleA, teleB, favourite, favAuto, favAlerts, favRadio, favFollowed, champTab`. Clearing site data in the browser resets a device to defaults.
+All in `localStorage`: `layout, focus, mtab, towerCols, density, theme, accent, delay, selected, driverAlerts, flagAnim, mapFollow, paceMode, radarZoom, radioAuto, radioClean, teleA, teleB, favourite, favAuto, favAlerts, favRadio, favFollowed, champTab, mapView` (`mapView` holds your turn and mirror for each circuit key). Clearing site data in the browser resets a device to defaults.
 
 ## 8. Recipes: common changes
 
@@ -394,7 +397,7 @@ A few regulation numbers are written into the code. Search for them if the rules
 - When a finished session counts as old (60 min after its scheduled end, `sessionOver()`).
 - Championship points: 25-18-15-12-10-8-6-4-2-1 for a race, 8 to 1 for a sprint, no fastest-lap point (`RACE_POINTS`, `SPRINT_POINTS` in `championship.js`). The Q1 knockout count in the favourite's top-bar chip mirrors the tower's (`header.js`).
 
-Drivers, teams, colours, photos, circuits and the calendar all come from live sources and need no changes.
+Drivers, teams, colours, photos, circuits and the calendar all come from live sources and need no changes. A new circuit is drawn the right way round without changes too; add it to `DIRECTION` in `trackgeo.js` (`'cw'` or `'anti'`, by F1's circuit key) so the map can check it, then run `npm run check:maps`.
 
 ## 9. Testing and debugging
 
@@ -403,8 +406,9 @@ There is no test framework; the app is tested by running it.
 - **The demo** covers most of a race in 15 minutes at `--speed 6`, including the start sequence (countdown 20 s, formation lap, lights out at 50 s of demo time), VSC, safety car, pit stops, a 5 s penalty, track limits and radio.
 - **Recordings are real fixtures.** `npm run replay -- <file> --speed 10 --skip 900`, or the Replays list and player bar, replay any saved session with exactly what F1 sent: red flags, rain, qualifying knock-outs, reconnects. Keep interesting ones.
 - **Run a second copy** with `--port 3111 --no-record` to test a change while the main one keeps recording.
+- **Track maps**: `npm run check:maps` checks every circuit in `DIRECTION` is drawn the right way round (not as its mirror image), and that turning and mirroring behave. It uses `cache/circuits/` and downloads any outline it doesn't have.
 - **Syntax check** everything quickly: `for f in server/*.js public/js/*.js public/js/views/*.js; do node --check "$f"; done`.
-- **Pure functions can be tried in Node directly**, since `format.js`, `merge.js`, `history.js` and `penalties.js` have no browser dependencies:
+- **Pure functions can be tried in Node directly**, since `format.js`, `merge.js`, `history.js`, `penalties.js` and `trackgeo.js` have no browser dependencies:
   ```bash
   node -e "import('./public/js/format.js').then(f => console.log(f.parseLap('1:13.018')))"
   ```
