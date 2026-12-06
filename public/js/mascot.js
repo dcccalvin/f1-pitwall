@@ -62,8 +62,27 @@ const claws = (x, y) => {
 /**
  * Pit Wall's sloth, as SVG markup.
  *   'peek': head and paws over an edge (the top of a podium card is at y = 72 of 80); a crown for a win
+ *   'hang': hanging from a vine by its arms, a medal for its place on its chest
  */
 export function slothSvg(pose = 'peek', place = null) {
+  if (pose === 'hang') {
+    const [gold, rim] = MEDAL[place] || MEDAL[1];
+    return `<svg class="sloth" viewBox="0 0 120 190" aria-hidden="true">
+      <path d="M60 0 V34" stroke="var(--vine, #4f7a39)" stroke-width="3" stroke-linecap="round"/>
+      <path d="M60 12 q9 -3 13 3 q-8 3 -13 -3 Z M60 22 q-9 -3 -13 3 q8 3 13 -3 Z" fill="var(--vine, #4f7a39)"/>
+      <path d="M44 86 Q42 50 55 28 M76 86 Q78 50 65 28" fill="none" stroke="${FUR_D}" stroke-width="12" stroke-linecap="round"/>
+      <path d="M51 22 q5 -6 9 1 M51 28 q5 -6 9 1 M69 22 q-5 -6 -9 1 M69 28 q-5 -6 -9 1" fill="none" stroke="${CLAW_EDGE}" stroke-width="3.8" stroke-linecap="round"/>
+      <path d="M51 22 q5 -6 9 1 M51 28 q5 -6 9 1 M69 22 q-5 -6 -9 1 M69 28 q-5 -6 -9 1" fill="none" stroke="${CLAW}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M49 150 L43 176 M71 150 L77 176" stroke="${FUR_D}" stroke-width="11" stroke-linecap="round"/>
+      ${claws(43, 178)}${claws(77, 178)}
+      <ellipse cx="60" cy="124" rx="28" ry="35" fill="${FUR}"/>
+      <ellipse cx="60" cy="130" rx="17" ry="23" fill="${BELLY}"/>
+      <path d="M50 94 L60 112 L70 94" fill="none" stroke="var(--tc, #3671c6)" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="60" cy="118" r="9.5" fill="${gold}" stroke="${rim}" stroke-width="1.6"/>
+      <text x="60" y="122" text-anchor="middle" font-size="11" font-weight="800" fill="#2a2000" font-family="Inter, system-ui, sans-serif">${place || 1}</text>
+      <g transform="translate(60 70) scale(.95)">${head()}</g>
+    </svg>`;
+  }
   return `<svg class="sloth" viewBox="0 0 100 80" aria-hidden="true">
     <g transform="translate(50 44)">${head({ crown: place === 1 })}</g>
     <ellipse cx="26" cy="68" rx="11.5" ry="7" fill="${FUR_D}"/>
