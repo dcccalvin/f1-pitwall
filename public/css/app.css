@@ -311,6 +311,10 @@ body[data-accent]:not([data-accent="mono"]) .btn.primary, body[data-accent]:not(
 .chk input:checked + span::after { content: ""; width: 7px; height: 3.5px; border: solid var(--bg); border-width: 0 0 2px 2px; transform: rotate(-45deg) translate(1px, -1px); }
 
 /* ================================================================ map */
+/* Turn and mirror the map (kept for each circuit) */
+.map-view-btn { padding: 0 6px; }
+.map-view-btn span:empty { display: none; }
+.map-view-btn + .map-view-btn { margin-left: -6px; }
 .map-mode { font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--text-3); white-space: nowrap; }
 .map-mode.live { color: var(--text); padding: 3px 6px; border: var(--rule) solid var(--text); border-radius: 2px; }
 .map-wrap { flex: 1; min-height: 0; position: relative; }

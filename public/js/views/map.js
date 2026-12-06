@@ -1,14 +1,14 @@
 // Track map: circuit outline (MultiViewer's public circuit data) with a dot per car.
 // Positions are estimated from timing loops (free) or real GPS (F1 TV).
 import { esc, teamColor, driverOrder, trackState, sessionPhase, sessionOver } from '../format.js';
+import { projector } from '../trackgeo.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const rad = (d) => (d * Math.PI) / 180;
+const VIEW_KEY = 'mapView'; // your turn and mirror for each circuit, on this screen
 
-function rotate(x, y, deg, cx, cy) {
-  const c = Math.cos(rad(deg)), s = Math.sin(rad(deg));
-  x -= cx; y -= cy;
-  return { x: x * c - y * s + cx, y: y * c + x * s + cy };
+function loadViews() {
+  try { return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { return {}; }
 }
 
 function svg(tag, attrs = {}) {
@@ -34,6 +34,11 @@ export class TrackMap {
     this.followBtn = document.getElementById("map-follow");
     this.followBtn?.classList.toggle("on", this.follow);
     this.followBtn?.addEventListener("click", () => { if (!store.selected) { store.toast("Pick a driver first: click one in the timing tower or on the map."); return; } this.setFollow(!this.follow); });
+    // Turn the map a quarter at a time, or mirror it; kept for each circuit.
+    this.turnBtn = document.getElementById('map-turn');
+    this.mirrorBtn = document.getElementById('map-mirror');
+    this.turnBtn?.addEventListener('click', () => this.#setView({ turn: ((Number(this.#view().turn) || 0) + 90) % 360 }));
+    this.mirrorBtn?.addEventListener('click', () => this.#setView({ mirror: !this.#view().mirror }));
     this.flagged = new Map(); // marshal sector -> 'yellow' | 'red'
     this.lastFrame = performance.now();
     this.wrap.addEventListener('click', (e) => {
@@ -53,6 +58,7 @@ export class TrackMap {
     }
     if (!key || `${key}-${year}` === this.key) return;
     this.key = `${key}-${year}`;
+    this.circuitKey = key;
     try {
       const r = await fetch(`/api/circuit?key=${key}&year=${year}`);
       if (!r.ok) throw new Error('no outline');
@@ -62,18 +68,46 @@ export class TrackMap {
     }
   }
 
+  #view() {
+    return loadViews()[this.circuitKey] || {};
+  }
+
+  #setView(patch) {
+    if (!this.circuit) return;
+    const all = loadViews();
+    const v = { ...all[this.circuitKey], ...patch };
+    if (!v.turn && !v.mirror) delete all[this.circuitKey];
+    else all[this.circuitKey] = v;
+    localStorage.setItem(VIEW_KEY, JSON.stringify(all));
+    this.#build(this.circuit.raw);
+  }
+
+  #viewButtons() {
+    const v = this.#view();
+    const turn = Number(v.turn) || 0;
+    if (this.turnBtn) {
+      this.turnBtn.classList.toggle('on', !!turn);
+      this.turnBtn.querySelector('span').textContent = turn ? `${turn}°` : '';
+      this.turnBtn.title = turn ? `Turned ${turn}°. Click to turn it another quarter (four clicks puts it back).` : 'Turn the map a quarter turn';
+    }
+    if (this.mirrorBtn) {
+      this.mirrorBtn.classList.toggle('on', !!v.mirror);
+      this.mirrorBtn.title = v.mirror ? 'Mirrored. Click to show the circuit the right way round.' : 'Mirror the map';
+    }
+  }
+
   #build(c) {
-    const cx = (Math.max(...c.x) - Math.min(...c.x)) / 2;
-    const cy = (Math.max(...c.y) - Math.min(...c.y)) / 2;
-    const rot = (c.rotation || 0) + 90;
-    const pts = c.x.map((x, i) => rotate(x, c.y[i], rot, cx, cy));
+    const { project, corrected } = projector(c, this.#view(), this.circuitKey);
+    // The outline came out the wrong way round for this circuit: it's been put right.
+    if (corrected) console.warn(`[map] circuit ${this.circuitKey}'s outline came out mirrored; corrected`);
+    const pts = c.x.map((x, i) => project(x, c.y[i]));
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     const size = Math.max(maxX - minX, maxY - minY);
     const pad = size * 0.07;
     const tt = c.trackPositionTime || pts.map((_, i) => i);
     const lapT = tt.at(-1) || 1;
-    this.circuit = { raw: c, pts, rot, cx, cy, tt, lapT, size };
+    this.circuit = { raw: c, pts, project, tt, lapT, size };
     this.store.circuit = c; // pit-loss figures for the driver panel
 
     const root = svg('svg', { viewBox: `${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`, preserveAspectRatio: 'xMidYMid meet' });
@@ -84,7 +118,7 @@ export class TrackMap {
 
     // marshal sectors (to colour yellow-flag zones)
     this.sectorPaths = new Map();
-    const ms = (c.marshalSectors || []).map((m) => ({ n: m.number, i: this.#nearest(rotate(m.trackPosition.x, m.trackPosition.y, rot, cx, cy)) })).sort((a, b) => a.i - b.i);
+    const ms = (c.marshalSectors || []).map((m) => ({ n: m.number, i: this.#nearest(project(m.trackPosition.x, m.trackPosition.y)) })).sort((a, b) => a.i - b.i);
     ms.forEach((m, k) => {
       const end = ms[(k + 1) % ms.length].i;
       const seg = end > m.i ? pts.slice(m.i, end + 1) : [...pts.slice(m.i), ...pts.slice(0, end + 1)];
@@ -103,7 +137,7 @@ export class TrackMap {
     // corner numbers
     for (const cn of c.corners || []) {
       const off = size * 0.045;
-      const p = rotate(cn.trackPosition.x + off * Math.cos(rad(cn.angle)), cn.trackPosition.y + off * Math.sin(rad(cn.angle)), rot, cx, cy);
+      const p = project(cn.trackPosition.x + off * Math.cos(rad(cn.angle)), cn.trackPosition.y + off * Math.sin(rad(cn.angle)));
       const t = svg('text', { x: p.x, y: p.y, class: 'corner', 'font-size': size * 0.03 });
       t.textContent = cn.number;
       root.append(t);
@@ -118,6 +152,7 @@ export class TrackMap {
     this.fullVB = [minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2];
     this.vb = null;
     this.#applyFlags();
+    this.#viewButtons();
   }
 
   #nearest(p) {
@@ -270,7 +305,7 @@ export class TrackMap {
       let p = null;
       if (over) { /* nothing running */ } else if (live) {
         const g = this.gps.pos(num, now);
-        if (g && !(g.x === 0 && g.y === 0) && !(kind(s) !== 'race' && l.InPit)) p = rotate(g.x, g.y, this.circuit.rot, this.circuit.cx, this.circuit.cy);
+        if (g && !(g.x === 0 && g.y === 0) && !(kind(s) !== 'race' && l.InPit)) p = this.circuit.project(g.x, g.y);
       } else if (onGrid && !l.InPit && !l.Retired && !l.Stopped && !l.PitOut && !(this.est.last(num)?.t > now - 25000)) {
         const slot = (Number(s.TimingAppData?.Lines?.[num]?.GridPos) || Number(l.Line) || i + 1) - 1;
         const gp = this.#gridPoint(slot);
