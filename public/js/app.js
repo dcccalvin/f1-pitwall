@@ -134,6 +134,7 @@ const store = {
   hubIdle() { return nextUp.idle(); },
   hubResults() { return nextUp.results(); },
   showTiming: null, // session key whose (finished) timing the user chose to look at
+  showRound: null, // a round whose result and standings the user is looking at ('last' for the latest)
   openLayoutPop() { openLayoutPop(document.getElementById('layout-btn')); },
   onLayout() { dirty.add('*'); },
 };

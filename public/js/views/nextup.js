@@ -4,7 +4,7 @@
 // a race or sprint, the starting grid after penalties and why it differs from
 // qualifying.
 import { esc, fmtClock, sessionOver, startProcedure, sessionKind, sessionPhase, sessionLocalTime, currentStint, compoundLetter, driverOrder, teamColor } from '../format.js';
-import { avatar } from '../media.js';
+import { avatar, img, teamLogo } from '../media.js';
 import { penalties } from '../penalties.js';
 import { investigations, STATUS_LABEL } from '../investigations.js';
 import { raceGaps } from '../racegaps.js';
@@ -12,6 +12,8 @@ import { classify, settledBy } from '../classification.js';
 import { STAR, isFavourite } from '../favourite.js';
 import { ord, liveStandings } from '../championship.js';
 import { trackLimits, summary as limitsSummary } from '../tracklimits.js';
+
+const short = (name) => String(name || '').replace(/ Grand Prix$/, ' GP');
 
 const SHORT = { 'Practice 1': 'FP1', 'Practice 2': 'FP2', 'Practice 3': 'FP3', Qualifying: 'Quali', 'Sprint Qualifying': 'SQ', 'Sprint Shootout': 'SQ', Sprint: 'Sprint', Race: 'Race' };
 
@@ -38,11 +40,16 @@ export class NextUp {
     this.data = null;
     this.fetchedAt = 0;
     this.drawn = '';
+    this.rounds = new Map(); // round ('last' or a number) -> { at, data, error, loading }
     document.addEventListener('click', (e) => {
+      const r = e.target.closest('[data-round]');
+      if (r) { this.store.showRound = Number(r.dataset.round) || 'last'; this.store.dirty(); return; }
       const b = e.target.closest('[data-hub]');
       if (!b) return;
-      if (b.dataset.hub === 'show') this.store.showTiming = this.store.state.SessionInfo?.Key ?? 'none';
-      if (b.dataset.hub === 'back') this.store.showTiming = null;
+      if (b.dataset.hub === 'show') { this.store.showTiming = this.store.state.SessionInfo?.Key ?? 'none'; this.store.showRound = null; }
+      if (b.dataset.hub === 'back') { this.store.showTiming = null; this.store.showRound = null; }
+      if (b.dataset.hub === 'round') this.store.showRound = 'last';
+      if (b.dataset.hub === 'round-back') this.store.showRound = null;
       if (b.dataset.hub === 'demo') document.getElementById('settings-btn').click();
       this.store.dirty();
     });
@@ -86,13 +93,14 @@ export class NextUp {
   /** The panel content (redrawn only when the data changes; the countdown ticks in frame()). */
   render(el) {
     this.el = el;
+    if (this.store.showRound != null) { this.#renderRound(el); return; }
     if (this.results()) { this.#renderResults(el); return; }
     this.load();
     const d = this.data;
     const s = this.store.state;
     const over = sessionOver(s, this.store.dataNow());
     const lastName = Object.keys(s.TimingData?.Lines || {}).length ? s.SessionInfo?.Name : null;
-    const key = `${d?.generated}|${this.store.connected}|${this.store.selected}|${lastName}|${over}|${document.body.dataset.theme}|${s.SessionInfo?.Key}|${JSON.stringify(this.store.fav)}|${this.store.standings?.generated}`;
+    const key = `${d?.generated}|${this.store.connected}|${this.store.selected}|${lastName}|${over}|${document.body.dataset.theme}|${s.SessionInfo?.Key}|${JSON.stringify(this.store.fav)}|${this.store.standings?.generated}|${this.store.standings?.last?.name}`;
     if (key === this.drawn) return;
     this.drawn = key;
     el.classList.add('hub');
@@ -126,7 +134,132 @@ export class NextUp {
       ? `<div class="nu-last">${esc(lastName)} is over. <button class="btn" data-hub="show">Show ${esc(lastName)} timing</button></div>`
       : `<div class="nu-last">Timing fills in once the session starts. <button class="btn" data-hub="show">Show the timing now</button></div>`;
     el.innerHTML = `<div class="nu">${top}${this.#favCard(d)}${grid}${last}
-      <div class="actions"><button class="btn" data-show-panel="champ">Championship standings</button><button class="btn" data-open-replays>Watch a replay</button><button class="btn" data-hub="demo">Try the demo race</button></div></div>`;
+      <div class="actions"><button class="btn" data-show-panel="champ">Championship standings</button>${this.#roundButton()}<button class="btn" data-open-replays>Watch a replay</button><button class="btn" data-hub="demo">Try the demo race</button></div></div>`;
+  }
+
+  /** "How the Abu Dhabi GP ended": the latest race's result and both championships after it. */
+  #roundButton() {
+    const last = this.store.standings?.last;
+    return `<button class="btn" data-hub="round" title="The result and both championships after the last race, round by round">${last?.name ? `How the ${esc(short(last.name))} ended` : 'How the last race ended'}</button>`;
+  }
+
+  /** A round's report from the server (kept 5 minutes here; the server keeps older rounds longer). */
+  async #loadRound(n) {
+    const k = String(n);
+    const c = this.rounds.get(k);
+    if (c?.loading || (c && Date.now() - c.at < (c.data ? 5 : 1) * 60000)) return;
+    this.rounds.set(k, { ...c, loading: true });
+    let next;
+    try {
+      const r = await fetch(`/api/round${n === 'last' ? '' : `?n=${encodeURIComponent(n)}`}`);
+      const j = await r.json();
+      next = r.ok ? { at: Date.now(), data: j } : { at: Date.now(), data: c?.data, error: j.error || `error ${r.status}` };
+    } catch (e) {
+      next = { at: Date.now(), data: c?.data, error: e.message };
+    }
+    this.rounds.set(k, next);
+    if (next.data && n === 'last') this.rounds.set(String(next.data.round), next);
+    this.drawn = '';
+    this.store.dirty();
+  }
+
+  /** A driver's details for photos and colours: this session's feed, else the next grid, else just the code. */
+  #look(code, num) {
+    const dl = this.store.state.DriverList || {};
+    const hit = Object.entries(dl).find(([, x]) => x?.Tla === code);
+    if (hit) return { num: hit[0], d: hit[1] };
+    const g = this.data?.grid?.rows?.find((r) => r.driver?.tla === code);
+    if (g) return { num: g.num, d: { RacingNumber: g.num, Tla: code, TeamColour: g.driver.colour, HeadshotUrl: g.driver.headshot, TeamName: g.driver.team } };
+    return { num: null, d: { Tla: code, RacingNumber: num } };
+  }
+
+  /**
+   * "How it ended": a round's podium and result (with the stewards' later decisions), and the
+   * drivers' and constructors' championships after it, each with its change from the round before.
+   */
+  #renderRound(el) {
+    const n = this.store.showRound;
+    this.#loadRound(n);
+    const c = this.rounds.get(String(n));
+    const d = c?.data;
+    const favNum = this.store.favNum();
+    const key = `round|${n}|${c?.at}|${c?.error}|${this.store.selected}|${document.body.dataset.theme}|${favNum}|${Object.keys(this.store.state.DriverList || {}).length}|${!!this.data?.grid}`;
+    if (key === this.drawn) return;
+    this.drawn = key;
+    el.classList.add('hub');
+    const back = '<button class="btn" data-hub="round-back">Back</button>';
+    if (!d) {
+      el.innerHTML = `<div class="nu rr"><div class="rs-head"><div><div class="nu-k">How it ended</div><div class="nu-title">${c?.error ? 'The result could not be loaded' : 'Loading the result…'}</div>${c?.error ? `<p class="muted">${esc(c.error)}. Pit Wall tries again in a minute.</p>` : ''}</div>${back}</div></div>`;
+      return;
+    }
+    const fav = this.store.fav;
+    const races = this.store.schedule?.races || [];
+    const nameOf = (r) => short(races.find((x) => x.round === r)?.name || `Round ${r}`);
+    const final = d.total && d.round === d.total;
+    const winnerLaps = d.results[0]?.laps || 0;
+    const posText = (r) => ({ R: 'DNF', D: 'DSQ', E: 'DSQ', W: 'DNS', N: 'NC', F: 'DNQ' })[r.text] || (r.pos ? String(r.pos) : '–');
+    const timeText = (r, i) => {
+      if (!/^\d+$/.test(r.text || '')) return r.status === 'Disqualified' ? 'Disqualified' : esc(r.status || '');
+      if (i > 0 && r.laps < winnerLaps) return `+${winnerLaps - r.laps} lap${winnerLaps - r.laps === 1 ? '' : 's'}`;
+      return esc(r.time || r.status || '');
+    };
+    const pod = d.results.filter((r) => r.pos && r.pos <= 3 && /^\d+$/.test(r.text || '')).map((r) => {
+      const { num, d: x } = this.#look(r.code, r.num);
+      return `<div class="rs-pod p${r.pos}${num && num === favNum ? ' fav' : ''}"${num ? ` data-select="${esc(num)}"` : ''} style="--tc:${teamColor(x)}">
+        <span class="rs-place">${r.pos}</span>${avatar(x, 'av')}<b>${esc(r.code)}</b><small>${esc(r.team)}</small><em>${r.pos === 1 ? esc(r.time || '') : timeText(r, r.pos - 1)}</em></div>`;
+    });
+    const fixes = new Map((d.corrections || []).map((x) => [x.code, x]));
+    const best = d.results.find((r) => r.fastest);
+    const result = d.results.map((r, i) => {
+      const { num, d: x } = this.#look(r.code, r.num);
+      const moved = r.grid && /^\d+$/.test(r.text || '') ? r.grid - r.pos : null;
+      const chg = moved > 0 ? `<span class="nu-chg up">▲${moved}</span>` : moved < 0 ? `<span class="nu-chg down">▼${-moved}</span>` : '<span class="nu-chg">–</span>';
+      const f = fixes.get(r.code);
+      const tag = f ? `<span class="d-pen late" title="The stewards after the race: ${esc(f.decision || '')} (FIA document ${esc(f.doc)})">${f.dsq ? 'DSQ' : `+${r.penalty || ''}s`}</span>` : '';
+      return `<div class="rs-row rr-row${num && this.store.selected === num ? ' mine' : ''}${isFavourite(fav, num, r.code) ? ' fav' : ''}${/^\d+$/.test(r.text || '') ? '' : ' out'}"${num ? ` data-select="${esc(num)}"` : ''} style="--tc:${teamColor(x)}">
+        <span class="rs-pos">${posText(r)}</span>${avatar(x, 'av av-sm') || '<span class="av av-sm"></span>'}<b>${isFavourite(fav, num, r.code) ? STAR : ''}${esc(r.code)}</b><span class="rs-team">${esc(r.team)}</span><span class="rs-tags">${tag}</span>
+        <span class="rs-grid">${r.grid ? `P${r.grid}` : 'Pit'}</span>${chg}<span class="rs-gap">${timeText(r, i)}</span><span class="rs-pts">${r.points ? `+${r.points}` : ''}</span></div>`;
+    }).join('');
+    const move = (prev, pos) => {
+      const m = prev ? prev - pos : 0;
+      return `<span class="ch-move ${m > 0 ? 'up' : m < 0 ? 'down' : ''}">${m > 0 ? `▲${m}` : m < 0 ? `▼${-m}` : ''}</span>`;
+    };
+    const drivers = d.drivers.map((r) => {
+      const { num, d: x } = this.#look(r.code, r.num);
+      const isFav = isFavourite(fav, num, r.code);
+      return `<div class="ch-row rr-ch${isFav ? ' fav' : ''}${num && this.store.selected === num ? ' mine' : ''}"${num ? ` data-select="${esc(num)}"` : ''} style="--tc:${teamColor(x)}" title="${esc(r.name)} · ${esc(r.team)} · ${r.wins} win${r.wins === 1 ? '' : 's'}${r.prev ? ` · ${ord(r.prev)} before this round` : ''}">
+        <span class="ch-pos">${r.pos}</span>${move(r.prev, r.pos)}${avatar(x, 'av av-sm') || '<span class="av av-sm"></span>'}
+        <span class="ch-who"><b>${isFav ? STAR : ''}${esc(r.code)}${fixes.has(r.code) ? '<span class="d-pen">PEN</span>' : ''}${final && r.pos === 1 ? ' <em class="ch-champ">Champion</em>' : ''}</b><small>${esc(r.name)}</small></span>
+        <span class="ch-pts">${r.points}</span><span class="ch-add">${r.gained ? `+${r.gained}` : ''}</span></div>`;
+    }).join('');
+    const teams = d.teams.map((t) => {
+      const codes = d.results.filter((r) => r.teamId === t.id).map((r) => r.code);
+      const x = codes.map((code) => this.#look(code).d).find((y) => y?.TeamColour || y?.PublicIdRight) || {};
+      return `<div class="ch-row team rr-ch" style="--tc:${teamColor(x)}" title="${esc(t.name)} · ${t.wins} win${t.wins === 1 ? '' : 's'}${t.prev ? ` · ${ord(t.prev)} before this round` : ''}">
+        <span class="ch-pos">${t.pos}</span>${move(t.prev, t.pos)}<span class="ch-logo">${img(teamLogo(x), '')}</span>
+        <span class="ch-who"><b>${esc(t.name)}${final && t.pos === 1 ? ' <em class="ch-champ">Champions</em>' : ''}</b><small>${codes.map(esc).join(' · ')}</small></span>
+        <span class="ch-pts">${t.points}</span><span class="ch-add">${t.gained ? `+${t.gained}` : ''}</span></div>`;
+    }).join('');
+    const notes = (d.corrections || []).map((x) => `<p class="rs-tl"><span class="rs-flag tl">Stewards</span> After the race <b>${esc(x.code || x.car)}</b> ${x.dsq ? 'was disqualified' : `got a ${esc((x.decision || 'penalty').replace(/\.$/, '').toLowerCase())}`}${x.from && x.to && x.from !== x.to ? `: P${x.from} → P${x.to}` : ''} <small>(<a href="${esc(x.url || '#')}" target="_blank" rel="noopener">FIA document ${esc(x.doc)}</a>${d.corrected ? '; Jolpica doesn\'t have it yet, so Pit Wall applies it' : ''})</small></p>`).join('');
+    const when = d.date ? new Date(`${d.date}T12:00:00Z`).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    el.innerHTML = `<div class="nu rs rr">
+      <div class="rs-head"><div><div class="nu-k">Round ${d.round}${d.total ? ` of ${d.total}` : ''}${when ? ` · ${esc(when)}` : ''}${final ? ' · Final round' : ''}</div>
+        <div class="nu-title">${esc(d.name)} · <b>How it ended</b></div>
+        ${d.circuit ? `<div class="nu-sub">${esc(d.circuit)}${d.locality ? `, ${esc(d.locality)}` : ''}</div>` : ''}</div>
+        <div class="rs-btns rr-nav">
+          <button class="btn" data-round="${d.round - 1}"${d.round > 1 ? '' : ' disabled'} title="${d.round > 1 ? esc(nameOf(d.round - 1)) : ''}">◀ ${d.round > 1 ? esc(nameOf(d.round - 1)) : 'Round 1'}</button>
+          <button class="btn" data-round="${d.round + 1}"${d.round < d.rounds ? '' : ' disabled'} title="${d.round < d.rounds ? esc(nameOf(d.round + 1)) : 'The latest race'}">${d.round < d.rounds ? esc(nameOf(d.round + 1)) : 'Latest'} ▶</button>
+          ${back}</div></div>
+      <div class="rs-podium">${[pod[1], pod[0], pod[2]].filter(Boolean).join('')}</div>
+      ${notes}
+      ${best ? `<p class="rs-fl"><span class="rs-flag">Fastest lap</span> <b>${esc(best.code)}</b> ${esc(best.best || '')}</p>` : ''}
+      <div class="rr-cols">
+        <section class="rr-res"><h4>Result</h4>
+          <div class="rs-table"><div class="rs-row rr-row rs-th"><span class="rs-pos">Pos</span><span></span><b>Driver</b><span class="rs-team"></span><span class="rs-tags"></span><span class="rs-grid">Grid</span><span class="nu-chg">+/−</span><span class="rs-gap">Time</span><span class="rs-pts">Pts</span></div>${result}</div></section>
+        <section class="rr-champ"><h4>Drivers' championship after round ${d.round}</h4>${d.sprint ? '<p class="nu-note">Points gained include the sprint.</p>' : ''}<div class="ch-list">${drivers}</div>
+          <h4>Constructors' championship</h4><div class="ch-list">${teams}</div></section>
+      </div>
+    </div>`;
   }
 
   /** Your favourite's car number this weekend: the feed's, else the grid's, else the standings'. */

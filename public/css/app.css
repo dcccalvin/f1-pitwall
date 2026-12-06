@@ -1336,3 +1336,21 @@ body.replaying .delay-btn { display: none; }
 .rs-case .rs-nfa { color: var(--up); }
 .rs-case small { color: var(--text-3); font-weight: 400; margin-left: 4px; }
 .rs-tl small, .rs-tl a { color: var(--text-3); }
+
+/* How it ended: a round's result and both championships after it */
+.empty.hub { container-type: inline-size; }
+.nu.rr { max-width: 1240px; }
+.rr-nav .btn[disabled] { opacity: .45; cursor: default; }
+.rr-cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 22px; margin-top: 16px; align-items: start; }
+.rr-cols h4 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+.rr-champ h4:not(:first-child) { margin-top: 18px; }
+.rr-champ .nu-note { margin: -4px 0 8px; }
+.rr-cols .rs-table { margin-top: 0; }
+.rs-row.rr-row { grid-template-columns: 30px 24px 44px minmax(0, 1fr) auto 40px 34px 92px 34px; }
+.rs-pts { text-align: right; color: var(--up); font-weight: 700; font-size: 12.5px; }
+.rr-champ .ch-list { border-top: var(--rule) solid var(--line); }
+.ch-row.rr-ch { grid-template-columns: 22px 28px 28px minmax(0, 1fr) 46px 36px; height: 36px; padding-right: 8px; }
+@media (max-width: 900px) {
+  .rs-row.rr-row { grid-template-columns: 26px 22px 40px auto 40px 30px minmax(0, 1fr) 30px; }
+}
+@container (max-width: 860px) { .rr-cols { grid-template-columns: minmax(0, 1fr); } }
