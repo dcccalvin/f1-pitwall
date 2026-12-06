@@ -5,6 +5,11 @@ import { projector } from '../trackgeo.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const rad = (d) => (d * Math.PI) / 180;
+const VIEW_KEY = 'mapView'; // your turn and mirror for each circuit, on this screen
+
+function loadViews() {
+  try { return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { return {}; }
+}
 
 function svg(tag, attrs = {}) {
   const e = document.createElementNS(NS, tag);
@@ -29,6 +34,11 @@ export class TrackMap {
     this.followBtn = document.getElementById("map-follow");
     this.followBtn?.classList.toggle("on", this.follow);
     this.followBtn?.addEventListener("click", () => { if (!store.selected) { store.toast("Pick a driver first: click one in the timing tower or on the map."); return; } this.setFollow(!this.follow); });
+    // Turn the map a quarter at a time, or mirror it; kept for each circuit.
+    this.turnBtn = document.getElementById('map-turn');
+    this.mirrorBtn = document.getElementById('map-mirror');
+    this.turnBtn?.addEventListener('click', () => this.#setView({ turn: ((Number(this.#view().turn) || 0) + 90) % 360 }));
+    this.mirrorBtn?.addEventListener('click', () => this.#setView({ mirror: !this.#view().mirror }));
     this.flagged = new Map(); // marshal sector -> 'yellow' | 'red'
     this.lastFrame = performance.now();
     this.wrap.addEventListener('click', (e) => {
@@ -58,8 +68,36 @@ export class TrackMap {
     }
   }
 
+  #view() {
+    return loadViews()[this.circuitKey] || {};
+  }
+
+  #setView(patch) {
+    if (!this.circuit) return;
+    const all = loadViews();
+    const v = { ...all[this.circuitKey], ...patch };
+    if (!v.turn && !v.mirror) delete all[this.circuitKey];
+    else all[this.circuitKey] = v;
+    localStorage.setItem(VIEW_KEY, JSON.stringify(all));
+    this.#build(this.circuit.raw);
+  }
+
+  #viewButtons() {
+    const v = this.#view();
+    const turn = Number(v.turn) || 0;
+    if (this.turnBtn) {
+      this.turnBtn.classList.toggle('on', !!turn);
+      this.turnBtn.querySelector('span').textContent = turn ? `${turn}°` : '';
+      this.turnBtn.title = turn ? `Turned ${turn}°. Click to turn it another quarter (four clicks puts it back).` : 'Turn the map a quarter turn';
+    }
+    if (this.mirrorBtn) {
+      this.mirrorBtn.classList.toggle('on', !!v.mirror);
+      this.mirrorBtn.title = v.mirror ? 'Mirrored. Click to show the circuit the right way round.' : 'Mirror the map';
+    }
+  }
+
   #build(c) {
-    const { project, corrected } = projector(c, {}, this.circuitKey);
+    const { project, corrected } = projector(c, this.#view(), this.circuitKey);
     // The outline came out the wrong way round for this circuit: it's been put right.
     if (corrected) console.warn(`[map] circuit ${this.circuitKey}'s outline came out mirrored; corrected`);
     const pts = c.x.map((x, i) => project(x, c.y[i]));
@@ -114,6 +152,7 @@ export class TrackMap {
     this.fullVB = [minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2];
     this.vb = null;
     this.#applyFlags();
+    this.#viewButtons();
   }
 
   #nearest(p) {
