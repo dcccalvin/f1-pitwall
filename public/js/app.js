@@ -135,6 +135,7 @@ const store = {
   hubResults() { return nextUp.results(); },
   showTiming: null, // session key whose (finished) timing the user chose to look at
   showRound: null, // a round whose result and standings the user is looking at ('last' for the latest)
+  mascots: null, // your own podium pictures, { VER: '/mascots/VER.png?v=…' } (see mascot.js)
   openLayoutPop() { openLayoutPop(document.getElementById('layout-btn')); },
   onLayout() { dirty.add('*'); },
 };
@@ -456,6 +457,8 @@ wakeLock();
 
 // ------------------------------------------------------------------ schedule
 fetch('/api/schedule').then((r) => r.json()).then((sch) => { store.schedule = sch; dirty.add('*'); }).catch(() => {});
+// Your own podium pictures from the mascots/ folder, if any.
+fetch('/api/mascots').then((r) => r.json()).then((j) => { if (Object.keys(j || {}).length) { store.mascots = j; dirty.add('*'); } }).catch(() => {});
 // Championship standings (for your favourite and the live points). The server keeps Jolpica's
 // for 30 minutes; for a few days after a race it also checks the stewards' decisions every 5.
 function loadStandings() {
