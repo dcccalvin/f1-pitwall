@@ -315,6 +315,8 @@ body[data-accent]:not([data-accent="mono"]) .btn.primary, body[data-accent]:not(
 .map-view-btn { padding: 0 6px; }
 .map-view-btn span:empty { display: none; }
 .map-view-btn + .map-view-btn { margin-left: -6px; }
+/* A narrow map toolbar (phones): drop the "Estimated positions" note to make room; "Live GPS" stays */
+@container (max-width: 440px) { .map-mode:not(.live) { display: none; } }
 .map-mode { font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--text-3); white-space: nowrap; }
 .map-mode.live { color: var(--text); padding: 3px 6px; border: var(--rule) solid var(--text); border-radius: 2px; }
 .map-wrap { flex: 1; min-height: 0; position: relative; }
