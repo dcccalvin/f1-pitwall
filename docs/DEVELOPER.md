@@ -99,11 +99,13 @@ server/
   transcribe.js           Team radio -> text with a local Whisper model (queue, cache, the model's process)
   transcribe-worker.js    The model's own process: decodes each mp3 and runs Whisper, away from the server
   keepawake.js            Holds off sleep while a live session is on (Windows: SetThreadExecutionState via PowerShell; macOS: caffeinate)
+  logtime.js              Puts the date and time on each log line when the output goes to a file (logs\pitwall.log)
   config.js               Reads config.json and environment variables
 
 tools/
   schedule-sessions.ps1   Windows: one scheduled task per remaining session that wakes the PC and runs start.cmd --background
   check-maps.mjs          npm run check:maps: every circuit with a known direction is drawn the right way round
+  check-limits.mjs        npm run check:limits: the deleted-lap reader against real messages and every recording
 
 public/
   index.html              Page skeleton: top bar, every panel's markup (parked until the layout places it), dialogs
@@ -116,6 +118,7 @@ public/
   js/tracker.js           Where each car is on track: estimated from timing loops, or real GPS with F1 TV
   js/penalties.js         Time penalties, drive-throughs and stop-go's from race control messages
   js/investigations.js    Stewards' incidents followed from "noted" to a decision
+  js/tracklimits.js       Deleted laps, track-limits strikes, black-and-white flags and laps given back, from race control
   js/racegaps.js          Every car's time behind the leader (lapped cars too) and the pit rejoin estimate
   js/crossover.js         Lap times as a weather signal: slicks slowing, inters quickening, which is faster
   js/media.js             Driver photos, team logos, car images (F1's public images via /api/img)
@@ -133,8 +136,8 @@ public/
     pace.js               Lap time and gap charts
     radar.js              Weather radar with forecast frames and outlook
     battles.js            Close fights (cars within a second)
-    moments.js            "What just happened" feed: passes, pits, fastest laps, flags, penalties, lights out
-    racecontrol.js        Race control messages
+    moments.js            "What just happened" feed: passes, pits, fastest laps, flags, penalties, deleted laps, lights out
+    racecontrol.js        Race control messages (blue flags and practice's deleted laps folded, strike numbers)
     radio.js              Team radio player: voice filter, transcripts, the who's-talking pop-up with live captions
     strategy.js           Tyre stints per driver
     telemetry.js          Car telemetry (F1 TV only)
@@ -269,6 +272,8 @@ When a session state arrives or a new `TeamRadio` capture comes in, the server q
 
 Keep anything CPU-heavy out of the server's process. Each clip keeps a CPU busy for seconds; while Whisper ran inside the server, the live feed and every screen froze for 10–40 s at a time (16 times during the 2026 Abu Dhabi race). The server logs a stall of 10 s or more as `[power] Pit Wall was paused for N s (...)`, with how busy it was: an idle gap means the computer slept, a busy one means something held the server up (or its console window was in select mode). `GET /api/transcripts?session=<SessionInfo.Path>` returns a session's saved transcripts and the model status.
 
+Whisper hears 30 s at a time; clips longer than that are read in overlapping 30 s pieces (`chunk_length_s`), or everything after 30 s is lost. Saved transcripts of long clips made before that (no `whole: true`) are dropped on start and redone when their session is next shown.
+
 Screens only show a transcript once the clip itself is in their (delayed) state, so the text never runs ahead of the TV. The pop-up's live caption spreads each chunk's words evenly across its start and end times (`#caption()` in `radio.js`).
 
 Model choice (`transcribeModel`, `transcribeDtype` in `config.json`): `whisper-small.en` q8 takes about 5–6 s per clip on a laptop CPU and copes with engine noise much better than `whisper-base.en` (about 2 s per clip).
@@ -311,6 +316,8 @@ A view is a class that takes `store` in its constructor and implements any of th
 | `onMessage(t, topic, data, state)` | For every feed update, in order | Detecting events: "a car just pitted", "track status just changed". `update()` only sees the latest state, so anything about a change belongs here. |
 | `reset(state, at)` | When a full state arrives | Clearing what `onMessage` built up. |
 
+`onMessage` also sees `topic === '__init'`: a full state that arrived in the feed itself, after F1 reconnected (or, in a replay, where the recording has one). Whatever happened while the feed was away is only in that state. `moments.js` (`#catchUp`) adds the missed track status change, race control messages and retirements from it and then compares from the new state; without that, the lap-38 VSC of the 2026 Abu Dhabi race, which came only in such a state after a pause, never showed.
+
 Register it in `app.js`: create it after the store and add it to the `views` array; if it has `onMessage`/`reset`, call them from `onMsgs()`/`onState()` like the others.
 
 Full states also arrive on reconnects, delay changes and replay jumps. They are not events. The header compares `store.stateGen` (bumped on every full state) so it doesn't wave a flag or show a toast for them; do the same for anything that reacts to changes.
@@ -334,7 +341,8 @@ Full states also arrive on reconnects, delay changes and replay jumps. They are 
 ### 7.5 Helpers worth knowing
 
 - `format.js`: `esc()` (always escape text you put in HTML), `parseLap`, `fmtLap`, `fmtClock`, `sessionKind`, `sessionPhase`, `trackState`, `restartInfo`, `startProcedure`, `sessionOver`, `driverOrder`, `currentStint`, `stintList`, `teamColor`, `sessionLocalTime`.
-- `history.js`: `store.history.of(num)` gives every lap of a car `{ lap, time, pb, purple, pit, comp, pos, gap }`.
+- `history.js`: `store.history.of(num)` gives every lap of a car `{ lap, time, pb, purple, pit, sc, comp, pos, gap }`. `sc` marks a lap run at least partly under a safety car, VSC or red flag: leave those out of anything about pace (`crossover.js` does).
+- `tracklimits.js`: `trackLimits(state)` reads race control into `{ [num]: { laps, strikes, bw, penalties } }`, each lap `{ lap, time, secs, turn, reason, limits, pit, next, strike, reinstated }` (memoised, so call it from `update()`). `deletionFor(car, lap, secs)` says whether a lap of the lap history was deleted, `describe(entry)` words it, `onFinalWarning(car)` is the black-and-white flag still standing, `summary(all)` is the whole session. The message formats it reads are listed at the top of the file; `npm run check:limits` shows any new wording in your recordings.
 - `penalties.js`: `penalties(state, history)` gives each car's owed time penalty, drive-through or stop-go.
 - `favourite.js`: `isFavourite(fav, num, tla)` for any row you draw, `favouriteNum(fav, driverList)`, and `STAR` (the icon). Match on the three-letter code first: a driver's race number can change between seasons.
 - `championship.js`: `liveStandings(state, standings, schedule)` adds the points each car would score from its current place (races and sprints, from lights out until the round shows up in Jolpica's standings); `pointsLeft(round, schedule)`, `titleRace(rows, left)`, `sessionRound()`, `ord()`. Change `RACE_POINTS` / `SPRINT_POINTS` if the points system changes.
@@ -398,6 +406,7 @@ A few regulation numbers are written into the code. Search for them if the rules
 - How many cars go through in Q1/Q2 when F1 doesn't say (`tower.js`, knockout zone).
 - How long a formation lap may take before it reads "Waiting for the start" (12 min, `startProcedure()` in `format.js`).
 - When a finished session counts as old (60 min after its scheduled end, `sessionOver()`).
+- Track limits: three strikes for the black-and-white flag, then a report to the stewards (only shown in words; the app counts strikes and reads the flag and penalty from race control, so a change of rule needs no code).
 - Championship points: 25-18-15-12-10-8-6-4-2-1 for a race, 8 to 1 for a sprint, no fastest-lap point (`RACE_POINTS`, `SPRINT_POINTS` in `championship.js`). The Q1 knockout count in the favourite's top-bar chip mirrors the tower's (`header.js`).
 
 Drivers, teams, colours, photos, circuits and the calendar all come from live sources and need no changes. A new circuit is drawn the right way round without changes too; add it to `DIRECTION` in `trackgeo.js` (`'cw'` or `'anti'`, by F1's circuit key) so the map can check it, then run `npm run check:maps`.
@@ -406,12 +415,13 @@ Drivers, teams, colours, photos, circuits and the calendar all come from live so
 
 There is no test framework; the app is tested by running it.
 
-- **The demo** covers most of a race in 15 minutes at `--speed 6`, including the start sequence (countdown 20 s, formation lap, lights out at 50 s of demo time), VSC, safety car, pit stops, a 5 s penalty, track limits and radio.
+- **The demo** covers most of a race in 15 minutes at `--speed 6`, including the start sequence (countdown 20 s, formation lap, lights out at 50 s of demo time), VSC, safety car, pit stops, a 5 s penalty, track limits (one driver reaches three strikes, the black-and-white flag and a penalty; one lap is given back) and radio.
 - **Recordings are real fixtures.** `npm run replay -- <file> --speed 10 --skip 900`, or the Replays list and player bar, replay any saved session with exactly what F1 sent: red flags, rain, qualifying knock-outs, reconnects. Keep interesting ones.
 - **Run a second copy** with `--port 3111 --no-record` to test a change while the main one keeps recording.
+- **Deleted laps**: `npm run check:limits` checks the race-control reader against messages F1 really sent (pit laps, next-lap pairs, laps given back, double yellows), then reads every recording and lists anything it didn't understand. Pass a folder to read other recordings: `node tools/check-limits.mjs <folder>`.
 - **Track maps**: `npm run check:maps` checks every circuit in `DIRECTION` is drawn the right way round (not as its mirror image), and that turning and mirroring behave. It uses `cache/circuits/` and downloads any outline it doesn't have.
 - **Syntax check** everything quickly: `for f in server/*.js public/js/*.js public/js/views/*.js; do node --check "$f"; done`.
-- **Pure functions can be tried in Node directly**, since `format.js`, `merge.js`, `history.js`, `penalties.js` and `trackgeo.js` have no browser dependencies:
+- **Pure functions can be tried in Node directly**, since `format.js`, `merge.js`, `history.js`, `penalties.js`, `tracklimits.js`, `crossover.js` and `trackgeo.js` have no browser dependencies:
   ```bash
   node -e "import('./public/js/format.js').then(f => console.log(f.parseLap('1:13.018')))"
   ```
