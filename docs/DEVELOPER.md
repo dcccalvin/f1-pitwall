@@ -84,6 +84,7 @@ Settings come from `config.json` (copy `config.example.json`), overridden by env
 start.cmd                 Windows double-click launcher (installs on first run, opens the browser)
 config.example.json       Template for config.json
 docs/DEVELOPER.md         This file
+mascots/                  Your own podium pictures, VER.png and so on (not in git; see js/mascot.js)
 
 server/
   index.js                The server: picks the data source, holds the timeline, serves files, /api/*, /ws
@@ -127,6 +128,7 @@ public/
   js/crossover.js         Lap times as a weather signal: slicks slowing, inters quickening, which is faster
   js/media.js             Driver photos, team logos, car images (F1's public images via /api/img)
   js/favourite.js         Your favourite driver: saved per device, matched by three-letter code, the star icon
+  js/mascot.js            Podium mascots: Verstappen's sloth (Pit Wall's own SVG), your pictures from mascots/, the on/off switch
   js/classification.js    The result as it will stand: unserved penalties and the stewards' later decisions added (shared with the server)
   js/championship.js      Points tables, "if it ended now" standings, points left in the season, who can still win
   js/trackgeo.js          Circuit outline -> screen (MultiViewer's rotation, then y flipped), your turn and mirror, which way each circuit runs
@@ -150,6 +152,7 @@ public/
     settings.js           Settings dialog: phone QR, favourite driver, data source, F1 TV token, version
     replay.js             Replay list and the player bar at the bottom
     flagshow.js           Waving flag, screen-edge glow, start lights
+    celebrate.js          A driver's mascot coming down on a vine when they take the flag on the podium
 ```
 
 ## 4. How data flows
@@ -263,6 +266,8 @@ Things that are not obvious and that the code depends on:
 | `GET /api/standings` | `{ season, round, drivers, teams, last }`: both championships after the last counted round and that race's result (`server/standings.js`, Jolpica, cached 30 minutes). For three days after a race also `stewards: { event, decisions }`, and, when a decision isn't in Jolpica yet, the standings with it applied: `corrected`, `corrections` and `moved` (see 6.5). `?fresh` skips the cache. |
 | `GET /api/round?n` | How round `n` ended (the latest if left out): `{ round, rounds, name, date, results, corrections, drivers, teams }`, each standings row with `prev` and `gained` against the round before. The latest round is kept 10 minutes, older ones 6 hours. |
 | `GET /api/schedule` | The season's sessions and circuits with coordinates (Jolpica). |
+| `GET /api/mascots` | Your own podium pictures in `mascots/`: `{ VER: '/mascots/VER.png?v=<mtime>' }`, one per three-letter code (PNG, JPEG, GIF, WebP or SVG). |
+| `GET /mascots/<file>` | One of those pictures. Only names like `VER.png` are served, so nothing outside the folder can be asked for. |
 
 "This laptop only" means the request must come from `localhost` (`isLocal()`), so a phone on the Wi-Fi can't change your token or stop a live recording.
 
@@ -327,6 +332,7 @@ One object, `store`, is passed to every view. The useful parts:
 | `favAuto`, `favAlerts`, `favRadio` | Follow them when a session starts; pop-ups for them while following someone else; play their radio as it arrives. Each has a `set…(on)`. |
 | `standings` | The `/api/standings` answer, refreshed every 5 minutes (the server keeps Jolpica's for 30). |
 | `showRound` | The round the How it ended page shows (`'last'` or a number), or `null` when it's closed. |
+| `mascots` | The `/api/mascots` answer, or `null` when there are no pictures of your own. |
 
 ### 7.2 Views
 
@@ -376,7 +382,7 @@ Full states also arrive on reconnects, delay changes and replay jumps. They are 
 
 ### 7.6 Settings saved per device
 
-All in `localStorage`: `layout, focus, mtab, towerCols, density, theme, accent, delay, selected, driverAlerts, flagAnim, mapFollow, paceMode, radarZoom, radioAuto, radioClean, teleA, teleB, favourite, favAuto, favAlerts, favRadio, favFollowed, champTab, mapView` (`mapView` holds your turn and mirror for each circuit key). Clearing site data in the browser resets a device to defaults.
+All in `localStorage`: `layout, focus, mtab, towerCols, density, theme, accent, delay, selected, driverAlerts, flagAnim, mapFollow, paceMode, radarZoom, radioAuto, radioClean, teleA, teleB, favourite, favAuto, favAlerts, favRadio, favFollowed, champTab, mapView, podiumMascot` (`mapView` holds your turn and mirror for each circuit key; `podiumMascot` is `'0'` when the podium sloth is switched off). Clearing site data in the browser resets a device to defaults.
 
 ## 8. Recipes: common changes
 
@@ -413,6 +419,10 @@ Edit the tokens in `public/css/theme.css`. For the light theme, the `body[data-t
 ### Change or add a flag animation
 
 `public/js/views/flagshow.js`: `FLAGS` maps a track-status key to a cloth (a colour token or `'chequered'`), optional printed text (`board`), how much it swings and for how long. The cloth is drawn strip by strip on a canvas in `ClothFlag.draw()`. `GLOW` sets the screen-edge colour per status. The header calls `store.flagShow(key)` when `trackState().key` changes.
+
+### Change or add a podium mascot
+
+`public/js/mascot.js`: `MASCOTS` maps a three-letter code to a mascot, `{ name, why, win: [lines], podium: [lines] }`. Verstappen's sloth is the only one; its picture is `slothSvg()`, in two poses: `'peek'` (head and paws over the top of a podium card, a crown for a win) and `'hang'` (on a vine, a medal for the place). A driver with a picture in `mascots/` but no entry in `MASCOTS` gets plain lines. `views/celebrate.js` decides when to show it. The winner is known when `SessionStatus` turns `Finished`, `Finalised` or `Ends`, and it waits 2.6 s so the chequered flag is seen first. P2 and P3 come when a car's `NumberOfLaps` goes up after that, i.e. when it crosses the line. It only reacts in races and sprints, never in the 1.5 s after a full state, and once per driver per session (`done`). The Layout menu's **On** calls `celebrate.demo()`. The podium cards on the results card and How it ended add `podiumPeek(code, place, store.mascots)`, and their redraw keys include `mascotsOn()` and `store.mascots`.
 
 ### Use another outside data source
 
