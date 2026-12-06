@@ -46,7 +46,7 @@ const teamRow = (x) => ({
 });
 const resultRow = (r) => ({
   code: r.Driver?.code || '', num: r.number, pos: Number(r.position) || null, text: r.positionText, grid: Number(r.grid) || null,
-  points: Number(r.points) || 0, status: r.status, fastest: r.FastestLap?.rank === '1', laps: Number(r.laps) || 0,
+  points: Number(r.points) || 0, status: r.status, fastest: r.FastestLap?.rank === '1', best: r.FastestLap?.Time?.time || null, laps: Number(r.laps) || 0,
   time: r.Time?.time || null, millis: Number(r.Time?.millis) || null,
   name: fullName(r.Driver), team: r.Constructor?.name || '', teamId: r.Constructor?.constructorId || '',
 });
