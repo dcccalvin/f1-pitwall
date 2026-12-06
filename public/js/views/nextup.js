@@ -184,7 +184,7 @@ export class NextUp {
     const c = this.rounds.get(String(n));
     const d = c?.data;
     const favNum = this.store.favNum();
-    const key = `round|${n}|${c?.at}|${c?.error}|${this.store.selected}|${document.body.dataset.theme}|${favNum}|${Object.keys(this.store.state.DriverList || {}).length}|${!!this.data?.grid}`;
+    const key = `round|${n}|${c?.at}|${c?.error}|${mascotsOn()}|${JSON.stringify(this.store.mascots)}|${this.store.selected}|${document.body.dataset.theme}|${favNum}|${Object.keys(this.store.state.DriverList || {}).length}|${!!this.data?.grid}`;
     if (key === this.drawn) return;
     this.drawn = key;
     el.classList.add('hub');
@@ -207,7 +207,7 @@ export class NextUp {
     const pod = d.results.filter((r) => r.pos && r.pos <= 3 && /^\d+$/.test(r.text || '')).map((r) => {
       const { num, d: x } = this.#look(r.code, r.num);
       return `<div class="rs-pod p${r.pos}${num && num === favNum ? ' fav' : ''}"${num ? ` data-select="${esc(num)}"` : ''} style="--tc:${teamColor(x)}">
-        <span class="rs-place">${r.pos}</span>${avatar(x, 'av')}<b>${esc(r.code)}</b><small>${esc(r.team)}</small><em>${r.pos === 1 ? esc(r.time || '') : timeText(r, r.pos - 1)}</em></div>`;
+        ${podiumPeek(r.code, r.pos, this.store.mascots)}<span class="rs-place">${r.pos}</span>${avatar(x, 'av')}<b>${esc(r.code)}</b><small>${esc(r.team)}</small><em>${r.pos === 1 ? esc(r.time || '') : timeText(r, r.pos - 1)}</em></div>`;
     });
     const fixes = new Map((d.corrections || []).map((x) => [x.code, x]));
     const best = d.results.find((r) => r.fastest);
@@ -251,7 +251,7 @@ export class NextUp {
           <button class="btn" data-round="${d.round - 1}"${d.round > 1 ? '' : ' disabled'} title="${d.round > 1 ? esc(nameOf(d.round - 1)) : ''}">◀ ${d.round > 1 ? esc(nameOf(d.round - 1)) : 'Round 1'}</button>
           <button class="btn" data-round="${d.round + 1}"${d.round < d.rounds ? '' : ' disabled'} title="${d.round < d.rounds ? esc(nameOf(d.round + 1)) : 'The latest race'}">${d.round < d.rounds ? esc(nameOf(d.round + 1)) : 'Latest'} ▶</button>
           ${back}</div></div>
-      <div class="rs-podium">${[pod[1], pod[0], pod[2]].filter(Boolean).join('')}</div>
+      <div class="rs-podium${pod.some((x) => x.includes('rs-mascot')) ? ' with-mascot' : ''}">${[pod[1], pod[0], pod[2]].filter(Boolean).join('')}</div>
       ${notes}
       ${best ? `<p class="rs-fl"><span class="rs-flag">Fastest lap</span> <b>${esc(best.code)}</b> ${esc(best.best || '')}</p>` : ''}
       <div class="rr-cols">
