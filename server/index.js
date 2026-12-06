@@ -18,7 +18,7 @@ import { F1Feed } from './f1feed.js';
 import { Simulator } from './simulator.js';
 import { Replayer, describe } from './replay.js';
 import { nextUp } from './weekend.js';
-import { standings } from './standings.js';
+import { standings, roundReport } from './standings.js';
 import { setStewardsCache } from './stewards.js';
 import { Transcriber } from './transcribe.js';
 import { KeepAwake } from './keepawake.js';
@@ -458,6 +458,11 @@ const server = http.createServer(async (req, res) => {
       // With the stewards' decisions from the FIA's documents for a few days after a race.
       const sch = await schedule().catch(() => null);
       return sendJson(res, 200, await standings({ force: url.searchParams.has('fresh'), schedule: sch }));
+    }
+    if (url.pathname === '/api/round') {
+      // How a round ended: its result and both championships after it (the last race if no round is given).
+      const sch = await schedule().catch(() => null);
+      try { return sendJson(res, 200, await roundReport(url.searchParams.get('n'), { schedule: sch })); } catch (e) { return sendJson(res, 502, { error: e.message }); }
     }
     if (url.pathname === '/api/schedule') {
       try { return sendJson(res, 200, await schedule()); } catch (e) { return sendJson(res, 200, { sessions: [], error: e.message }); }
