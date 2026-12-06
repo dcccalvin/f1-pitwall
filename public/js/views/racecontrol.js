@@ -28,7 +28,8 @@ function classify(m) {
 
 const isBlue = (m) => m.Category === 'Flag' && m.Flag === 'BLUE';
 const isDeleted = (m) => /^CAR \d+ .*\bDELETED\b/.test(m.Message || '');
-// Runs of these collapse into one line (blue flags late in a race; deleted laps in practice).
+// Runs of these collapse into one line: blue flags late in a race; deleted laps in practice
+// (dozens an hour). In qualifying and races each deletion stays on its own line.
 const GROUP = { blue: { min: 2, chip: 'blue', label: 'Blue flags', what: (n) => `${n} blue flags` }, del: { min: 3, chip: 'limits', label: 'Track limits', what: (n) => `${n} laps deleted` } };
 const linkCars = (text) => esc(text).replace(/\b(\d{1,2}) \(([A-Z]{3})\)/g, '<span class="rc-car" data-select="$1" title="Follow $2">$1 ($2)</span>');
 
@@ -84,7 +85,7 @@ export class RaceControl {
 
     // Which strike each deletion was, and whether the stewards gave it back.
     const tl = trackLimits(this.store.state);
-    const race = sessionKind(this.store.state) === 'race';
+    const kind = sessionKind(this.store.state), race = kind === 'race';
     const tag = (m) => {
       if (!isDeleted(m)) return '';
       const e = tl[/^CAR (\d+)/.exec(m.Message)[1]]?.laps.find((x) => x.utc === m.Utc && x.text === m.Message.trim());
@@ -127,7 +128,8 @@ export class RaceControl {
     this.root.innerHTML = items.map((it) => {
       if (!it.kind) return row(it);
       if (it.kind === 'blue' && !this.blue.checked) return '';
-      return it.msgs.length < GROUP[it.kind].min ? it.msgs.map(row).join('') : group(it);
+      const min = it.kind === 'del' && kind !== 'practice' ? Infinity : GROUP[it.kind].min;
+      return it.msgs.length < min ? it.msgs.map(row).join('') : group(it);
     }).join('');
     if (fresh > 0) this.store.notify('control');
   }
