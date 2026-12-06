@@ -30,6 +30,7 @@
 - [Flags you can see](#flags-you-can-see)
 - [Weather](#weather)
 - [Race control and the stewards](#race-control-and-the-stewards)
+- [Track limits and deleted laps](#track-limits-and-deleted-laps)
 - [Pace and strategy](#pace-and-strategy)
 - [Between sessions: up next and the starting grid](#between-sessions-up-next-and-the-starting-grid)
 - [Results](#results)
@@ -56,6 +57,7 @@
 | **Flags** | A waving flag and the screen edges lighting up when the track status changes; the five red lights at the start |
 | **Weather** | Rain radar with a two-hour forecast, rain chips, and warnings from lap times when rain or a drying track changes things |
 | **Stewards** | Investigations followed from "noted" to a decision, time penalties owed and served |
+| **Track limits** | Every deleted lap of every driver: which lap, the time lost, the corner, which strike it was, the black-and-white flag, laps given back |
 | **Up next** | Countdown, start forecast, and the starting grid after penalties with the reason for each change |
 | **Results** | Podium, places gained, fastest lap, penalties applied, decisions still to come |
 | **Replays** | Every live session saved; watch it again like a video, with starts, red flags and safety cars marked |
@@ -65,7 +67,7 @@
 
 The heart of the screen. Positions, places gained since the start, gap and interval (with an "attack range" mark under a second), last and best laps, the three sectors with their mini-sectors coloured purple, green or yellow, tyre and tyre age, pit stops and the speed trap. Columns hide themselves as the panel narrows, and **Columns** lets you choose.
 
-Badges in the driver column tell you what's going on: **PIT**, **OUT LAP**, **DNF**, a red **+5s** for a time penalty not yet served, and **INV** for a driver under investigation or due to be looked at after the race (hover for what for). In qualifying it shows the knockout zone and the cut-off line.
+Badges in the driver column tell you what's going on: **PIT**, **OUT LAP**, **DNF**, a red **+5s** for a time penalty not yet served, **INV** for a driver under investigation or due to be looked at after the race (hover for what for), and a small black-and-white flag for a driver one track-limits offence away from being reported. A last lap that race control deleted is struck through. In qualifying it shows the knockout zone and the cut-off line.
 
 ## Follow a driver
 
@@ -75,11 +77,12 @@ Click a driver anywhere (tower, map, battles, radio, race control) and every pan
 
 - **Pit now → rejoin around P14**: worked out from the gaps and this circuit's pit-lane loss, including a penalty that would be served at the stop, lapped cars and cars already in the pit lane. When a wave of cars has just stopped (for rain, or for slicks), it also says where they'd come out if the rest follow.
 - **If it ended now** with everyone's unserved penalties added.
-- **Stewards**: each case with its stage and reason. **Track limits** strikes and the black-and-white flag.
+- **Stewards**: each case with its stage and reason.
+- **Track limits** and **deleted laps**: strikes, the black-and-white flag and any penalty for it, and a list of every deleted lap with the time, the corner and which strike it was (in qualifying, where the lap would have put them). Deleted laps are hollow in the lap chart and struck through as the last lap.
 - Gaps to the cars ahead and behind, last, best and ideal lap, tyres and stints, sectors with personal bests, a lap-time chart and the driver's team radio.
 - In qualifying: how far inside or outside the cut-off they are.
 - **Championship**: their place and points, and during a race what this result would make them.
-- Optional pop-ups for their pit stops, overtakes, fastest laps and radio.
+- Optional pop-ups for their pit stops, overtakes, fastest laps, deleted laps and radio.
 
 ## Your favourite driver
 
@@ -123,7 +126,7 @@ When a clip plays, a card shows who is talking: photo, team, position, level bar
 
 <p align="center"><img src="docs/screenshots/team-radio.png" alt="Team radio: Lando Norris's engineer on screen with a live caption, and the transcripts of the race's clips in the radio panel"></p>
 
-The transcription runs **on your laptop** with OpenAI's Whisper speech model: free, private, and offline after the first download. A clip is ready a few seconds after F1 publishes it, usually before you hear it on TV. It runs in its own background process at low priority, so the timing never waits for it. Radio is noisy, so it can mishear. A **Voice filter** cuts engine rumble and whine for listening, and **Auto-play** plays new clips as they arrive.
+The transcription runs **on your laptop** with OpenAI's Whisper speech model: free, private, and offline after the first download. A clip is ready a few seconds after F1 publishes it, usually before you hear it on TV. It runs in its own background process at low priority, so the timing never waits for it, and clips longer than 30 seconds are heard to the end. Radio is noisy, so it can mishear. A **Voice filter** cuts engine rumble and whine for listening, and **Auto-play** plays new clips as they arrive.
 
 ## Flags you can see
 
@@ -148,23 +151,36 @@ Prefer something quieter? **Layout → Flag changes**: waving flag, screen glow 
 
 - **Radar**: the last two hours of rain around the circuit (RainViewer) followed by a two-hour forecast (Open-Meteo), with distance rings, wind and an outlook in words: "Rain likely from about 00:15".
 - **Rain chip** in the top bar: raining at the track, wet track or low grip declared by race control, how many cars are on intermediates or wets, the announced risk of rain.
-- **Lap times as a weather signal**: in the 2026 São Paulo GP the slicks were 1.3 to 1.8 s a lap slower two to four minutes before the field pitted for intermediates. Pit Wall now warns when that happens, when intermediates get quicker on a drying track, and which tyre is faster once cars run both.
+- **Lap times as a weather signal**: in the 2026 São Paulo GP the slicks were 1.3 to 1.8 s a lap slower two to four minutes before the field pitted for intermediates. Pit Wall now warns when that happens, when intermediates get quicker on a drying track, and which tyre is faster once cars run both. Laps run under a safety car or VSC don't count, so the slow laps after one aren't mistaken for rain.
 
 ## Race control and the stewards
 
 <p align="center"><img src="docs/screenshots/race-control.png" alt="Race control messages with blue flags folded into one line, a black-and-white flag and track-limit deletions; INV badges in the tower"></p>
 
-Every race control message with what it is at a glance (flags, penalties, stewards, track limits, weather). Runs of blue flags fold into one line ("6 blue flags · BEA ×2, ALO, CAM…"), or hide them. Restart times are converted to your time too.
+Every race control message with what it is at a glance (flags, penalties, stewards, track limits, weather). Runs of blue flags fold into one line ("6 blue flags · BEA ×2, ALO, CAM…"), or hide them, and so do runs of deleted laps in practice. Restart times are converted to your time too.
 
 The stewards' cases are followed from **noted** to **under investigation** or **after the race**, to a decision, and penalties are tracked until they are served.
+
+## Track limits and deleted laps
+
+Race control deletes a lap time when a driver leaves the track, and in a race three of those bring the black-and-white flag; the next one goes to the stewards, usually for a 5 second penalty. Pit Wall follows every deletion for every driver:
+
+- **Driver panel**: the strikes, the flag, a penalty for it, and each deleted lap with its time, the corner and which strike it was. Laps the stewards give back are marked and stop counting.
+- **Timing tower**: a deleted last lap is struck through, and a black-and-white flag marks a driver on their last warning.
+- **Race control**: each deletion says which strike it was (or that it was given back).
+- **Moments**: "NOR has lap 47 deleted · track limits, turn 1 · strike 3", the black-and-white flag, and laps given back, with pop-ups for the driver you follow and your favourite. A fastest lap that is later deleted is struck through.
+- **Pace**: deleted laps are hollow red rings.
+- **Results**: how many laps went, who lost the most, who was flagged and who was penalised.
+
+Strikes are counted the way race control does: a lap deleted for an offence at the last corner also loses the lap after it, which is the same offence and not a second strike; two corners on one lap are two strikes. Laps deleted for ignoring yellow flags are listed but are not track-limits strikes.
 
 ## Pace and strategy
 
 <p align="center"><img src="docs/screenshots/pace.png" alt="Pace panel: lap-time chart for the leaders"></p>
 
-- **Pace**: lap times (and the gap to the leader in races) for your driver and the top five.
+- **Pace**: lap times (and the gap to the leader in races) for your driver and the top five; deleted laps are hollow.
 - **Battles**: every car within a second and a half of the car ahead, and whether it is closing or dropping back.
-- **Moments**: overtakes, fastest laps, pit stops with the time in the pit lane and the new tyres, retirements, flags, penalties and lights out, as they happen.
+- **Moments**: overtakes, fastest laps, pit stops with the time in the pit lane and the new tyres, retirements, flags, penalties, deleted laps and lights out, as they happen. If the connection drops for a moment, what happened meanwhile (a VSC, a retirement, a penalty) is added when it comes back.
 - **Tyre strategy**: every driver's stints.
 
 ## Between sessions: up next and the starting grid
@@ -181,7 +197,7 @@ When nothing is running, the timing panel shows what comes next instead of the l
 
 <p align="center"><img src="docs/screenshots/results.png" alt="Provisional result: podium, fastest lap and the classification with grid positions, places gained, gaps, stops and best laps"></p>
 
-After the chequered flag: the podium, the fastest lap, the full classification with each driver's grid slot and places gained, any unserved time penalties added to the order, and the stewards' cases still open.
+After the chequered flag: the podium, the fastest lap, the full classification with each driver's grid slot and places gained, any unserved time penalties added to the order, a line on track limits (laps deleted, who was flagged and penalised), and the stewards' cases still open.
 
 ## Replays
 
@@ -264,7 +280,7 @@ Pit Wall only records while it's running. While a live session is on (from an ho
 
 Leave the laptop plugged in and asleep (not shut down), with "Allow wake timers" on in the power plan. If Pit Wall wasn't running during a session, the Replays list still keeps its final result, marked "final result only".
 
-A scheduled start runs without a browser window and writes its log to `logs\pitwall.log` instead of the console window, so a stray click in that window (which pauses whatever writes to it) can't freeze the timing. Settings → About says whether the laptop is being kept awake right now.
+A scheduled start runs without a browser window and writes its log to `logs\pitwall.log` instead of the console window (each line with the date and time), so a stray click in that window (which pauses whatever writes to it) can't freeze the timing. Settings → About says whether the laptop is being kept awake right now.
 
 ## Match your TV
 
