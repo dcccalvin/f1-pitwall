@@ -201,7 +201,12 @@ export class Simulator extends EventEmitter {
       vscLap: Math.round(rand(6, 8)),
       scLap: Math.round(rand(17, 21)),
       penaltyLap: 11,
-      trackLimitsLaps: [5, 9, 14, 23, 31],
+      // Lap times deleted (on the leader's lap): one driver keeps offending (three strikes,
+      // the black-and-white flag, then a penalty on the fourth); one lap is given back.
+      trackLimits: [
+        { lap: 6, who: 'offender' }, { lap: 9 }, { lap: 13, who: 'offender' }, { lap: 16 },
+        { lap: 19, who: 'offender' }, { lap: 22, reinstate: true }, { lap: 26, who: 'offender' }, { lap: 31 },
+      ],
       investigateLap: 8,
     };
   }
@@ -263,6 +268,33 @@ export class Simulator extends EventEmitter {
 
   #raceControl(msg) {
     this.#send('RaceControlMessages', { Messages: { [this.rcm++]: { Utc: utc().slice(0, 19), Lap: this.lapCount, ...msg } } });
+  }
+
+  /** Race control deletes a car's last lap, the way F1 words it (see public/js/tracklimits.js). */
+  #deleteLap({ who, reinstate }) {
+    const live = this.cars.filter((x) => !x.retired && !x.finished && x.lastLaps?.length);
+    if (who === 'offender' && !this.offender) {
+      this.offender = pick(this.#order().slice(4, 12).filter((x) => live.includes(x)));
+      this.offenderTurn = pick([1, 4, 9]);
+    }
+    const c = who === 'offender' ? (live.includes(this.offender) ? this.offender : null) : pick(live.filter((x) => x !== this.offender));
+    if (!c) return;
+    const l = c.lastLaps.at(-1);
+    const turn = who === 'offender' ? this.offenderTurn : pick([4, 6, 12]);
+    const when = new Date(Date.now() - 25000 / this.speed).toISOString().slice(11, 19);
+    const car = `CAR ${c.num} (${c.tla})`;
+    this.#raceControl({ Category: 'Other', Message: l.pit ? `${car} LAP DELETED - TRACK LIMITS AT TURN ${turn} LAP ${l.lap} ${when} (PIT)` : `${car} TIME ${l.time} DELETED - TRACK LIMITS AT TURN ${turn} LAP ${l.lap} ${when}` });
+    const later = (secs, msg) => setTimeout(() => this.#raceControl({ Category: 'Other', ...msg }), (secs * 1000) / this.speed);
+    if (who === 'offender') {
+      c.strikes = (c.strikes || 0) + 1;
+      if (c.strikes === 3) later(8, { Category: 'Flag', Flag: 'BLACK AND WHITE', Scope: 'Driver', RacingNumber: c.num, Message: `BLACK AND WHITE FLAG FOR ${car} - TRACK LIMITS` });
+      if (c.strikes === 4) {
+        later(10, { Message: `INCIDENT INVOLVING ${car} NOTED - TRACK LIMITS` });
+        later(25, { Message: `FIA STEWARDS: INCIDENT INVOLVING ${car} UNDER INVESTIGATION - TRACK LIMITS` });
+        later(45, { Message: `FIA STEWARDS: 5 SECOND TIME PENALTY FOR ${car} - TRACK LIMITS` });
+      }
+    }
+    if (reinstate && !l.pit) later(70, { Message: `${car} TIME ${l.time} WILL BE REINSTATED` });
   }
 
   #trackStatus(status, message) {
@@ -428,6 +460,7 @@ export class Simulator extends EventEmitter {
       patch.NumberOfLaps = c.laps;
       if (lap >= 1) {
         const lt = { Value: fmtLap(lapT), PersonalFastest: false, OverallFastest: false };
+        c.lastLaps = [...(c.lastLaps || []).slice(-4), { lap: c.laps, time: fmtLap(lapT), pit: !!(c.inPit || c.pitOut) }];
         if (!c.inPit && !c.pitOut && lapT < c.lapBest) {
           c.lapBest = lapT;
           lt.PersonalFastest = true;
@@ -553,10 +586,7 @@ export class Simulator extends EventEmitter {
       this.#raceControl({ Category: 'Flag', Flag: 'YELLOW', Scope: 'Sector', Sector: 7, Message: 'YELLOW IN TRACK SECTOR 7' });
       setTimeout(() => { this.#trackStatus('1', 'AllClear'); this.#raceControl({ Category: 'Flag', Flag: 'CLEAR', Scope: 'Sector', Sector: 7, Message: 'CLEAR IN TRACK SECTOR 7' }); }, 18000 / this.speed);
     }
-    if (ev.trackLimitsLaps.includes(lap)) {
-      const c = pick(this.cars.filter((x) => !x.retired));
-      this.#raceControl({ Category: 'Other', Message: `CAR ${c.num} (${c.tla}) TIME ${fmtLap(this.#lapTarget(c) - 0.4)} DELETED - TRACK LIMITS AT TURN ${pick([4, 6, 12])} LAP ${lap - 1}` });
-    }
+    for (const x of ev.trackLimits) if (x.lap === lap) this.#deleteLap(x);
     if (lap === ev.investigateLap) {
       const [a, b] = this.#order().slice(6, 8);
       this.#raceControl({ Category: 'Other', Message: `TURN 1 INCIDENT INVOLVING CARS ${a.num} (${a.tla}) AND ${b.num} (${b.tla}) NOTED - CAUSING A COLLISION` });
