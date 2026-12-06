@@ -8,8 +8,15 @@
 // Messages out: { type: 'ready', ms } | { type: 'failed', error, missing }
 //               { type: 'result', id, text, chunks, secs, took } | { type: 'error', id, error }
 
+import { timestampLogs } from './logtime.js';
+
+timestampLogs(); // its output goes to the same log as the server's
+
 let asr = null;
 let MPEGDecoder = null;
+// Whisper hears 30 s at a time: anything longer is cut there unless it's read in
+// overlapping pieces (Abu Dhabi 2026: two clips over 30 s, both cut off).
+const WINDOW_S = 30;
 
 /** MP3 bytes -> 16 kHz mono samples, which is what Whisper wants. A fresh decoder per clip
  * (re-using one with reset() makes mpg123 error out and eat memory). */
@@ -54,7 +61,8 @@ async function clip({ id, mp3 }) {
   try {
     const audio = await toPcm16k(mp3);
     const t = Date.now();
-    const r = await asr(audio, { return_timestamps: true });
+    const long = audio.length > WINDOW_S * 16000;
+    const r = await asr(audio, { return_timestamps: true, ...(long ? { chunk_length_s: WINDOW_S, stride_length_s: 5 } : {}) });
     process.send({ type: 'result', id, text: r.text || '', chunks: (r.chunks || []).map((c) => ({ t: c.timestamp, text: c.text })), secs: +(audio.length / 16000).toFixed(1), took: Date.now() - t });
   } catch (e) {
     process.send({ type: 'error', id, error: e.message });
