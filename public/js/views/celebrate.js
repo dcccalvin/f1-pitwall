@@ -4,6 +4,8 @@
 import { esc, teamColor } from '../format.js';
 import { mascotFor, mascotArt, mascotLine } from '../mascot.js';
 
+const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 export class Celebrate {
   constructor(store) {
     this.store = store;
@@ -42,7 +44,7 @@ export class Celebrate {
       <div class="ms-swing"><i class="ms-vine"></i>${mascotArt(m, 'hang', pos)}</div>
       <div class="ms-say"><b>${esc(title)}</b><span>${esc(mascotLine(m, pos, seed))}</span></div></div>`;
     this.el.hidden = false;
-    this.el.className = 'mascotshow in';
+    this.el.className = `mascotshow in${reduced() ? ' still' : ''}`;
     this.timers = [setTimeout(() => this.#leave(), 8600)];
   }
 
@@ -50,7 +52,7 @@ export class Celebrate {
     if (!this.showing || this.el.classList.contains('out')) return;
     for (const t of this.timers || []) clearTimeout(t);
     this.el.classList.add('out');
-    this.timers = [setTimeout(() => { this.#clear(); this.showing = false; this.#next(); }, 2100)];
+    this.timers = [setTimeout(() => { this.#clear(); this.showing = false; this.#next(); }, reduced() ? 400 : 2100)];
   }
 
   #clear() {

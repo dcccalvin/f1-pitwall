@@ -1389,3 +1389,9 @@ body.replaying .delay-btn { display: none; }
   .ms-drop { right: 6vw; }
   .ms-say { right: -2vw; bottom: auto; top: calc(100% + 6px); min-width: 0; width: 66vw; max-width: 300px; }
 }
+/* Reduced motion: it fades in and out instead. */
+.mascotshow.still .ms-drop, .mascotshow.still .ms-swing { animation: none; transform: none; }
+.mascotshow.still.in .ms-drop { animation: ms-fade .4s ease-out both; }
+.mascotshow.still.out .ms-drop { animation: ms-fade .4s ease-in reverse forwards; }
+.mascotshow.still .ms-say { animation: none; opacity: 1; }
+@keyframes ms-fade { from { opacity: 0; } to { opacity: 1; } }
