@@ -105,12 +105,13 @@ export class TrackMap {
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     const size = Math.max(maxX - minX, maxY - minY);
     const pad = size * 0.07;
+    const padR = pad + size * 0.05; // car labels sit to the right of their dots: room for them at the edge
     const tt = c.trackPositionTime || pts.map((_, i) => i);
     const lapT = tt.at(-1) || 1;
     this.circuit = { raw: c, pts, project, tt, lapT, size };
     this.store.circuit = c; // pit-loss figures for the driver panel
 
-    const root = svg('svg', { viewBox: `${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`, preserveAspectRatio: 'xMidYMid meet' });
+    const root = svg('svg', { viewBox: `${minX - pad} ${minY - pad} ${maxX - minX + pad + padR} ${maxY - minY + pad * 2}`, preserveAspectRatio: 'xMidYMid meet' });
     const d = `M${pts.map((p) => `${p.x.toFixed(0)},${p.y.toFixed(0)}`).join('L')}Z`;
     const w = size * 0.022;
     root.append(svg('path', { d, class: 'trk-edge', 'stroke-width': w * 2.1 }));
@@ -149,7 +150,7 @@ export class TrackMap {
     this.wrap.innerHTML = '';
     this.wrap.append(root);
     this.svg = root;
-    this.fullVB = [minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2];
+    this.fullVB = [minX - pad, minY - pad, maxX - minX + pad + padR, maxY - minY + pad * 2];
     this.vb = null;
     this.#applyFlags();
     this.#viewButtons();

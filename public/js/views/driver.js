@@ -201,8 +201,8 @@ export class DriverPanel {
         <div class="dv-who"><b>${m.fav ? `<span class="dv-star" title="Your favourite driver">${STAR}</span>` : ''}${esc(m.tla || m.num)}${m.penalty ? ` <em class="d-pen">${esc(m.penalty)}</em>` : ''}</b><span>${esc(m.name || '')} · #${esc(m.num)} · ${img(teamLogo(s.DriverList?.[m.num]), 'dv-logo')}${esc(m.team || '')}</span></div>
         ${m.status ? `<span class="dv-status">${esc(m.status)}</span>` : ''}
         <div class="dv-actions">
-          <button class="mini-btn fav-btn${m.fav ? ' on' : ''}" data-act="fav" title="${m.fav ? 'Your favourite driver. Click to clear.' : 'Make this your favourite driver: starred everywhere, shown in the top bar, followed when a session starts, with alerts for them'}">${STAR}Favourite</button>
-          <button class="mini-btn${m.follow ? ' on' : ''}" data-act="follow" title="Zoom the track map onto this driver">Follow on map</button>
+          <button class="mini-btn fav-btn${m.fav ? ' on' : ''}" data-act="fav" title="${m.fav ? 'Your favourite driver. Click to clear.' : 'Make this your favourite driver: starred everywhere, shown in the top bar, followed when a session starts, with alerts for them'}">${STAR}<span class="dv-lbl">Favourite</span></button>
+          <button class="mini-btn${m.follow ? ' on' : ''}" data-act="follow" title="Zoom the track map onto this driver">Follow<span class="dv-lbl"> on map</span></button>
           <button class="mini-btn${m.alerts ? ' on' : ''}" data-act="alerts" title="Pop-ups for this driver's pit stops, overtakes, fastest laps, penalties and radio">Alerts</button>
           <button class="icon-btn" data-act="clear" title="Stop following" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
