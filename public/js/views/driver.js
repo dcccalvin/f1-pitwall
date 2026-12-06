@@ -7,6 +7,7 @@ import { investigations, STATUS_LABEL } from '../investigations.js';
 import { avatar, teamLogo, carImage, img } from '../media.js';
 import { isFavourite, STAR } from '../favourite.js';
 import { liveStandings, ord } from '../championship.js';
+import { trackLimits, deletionFor, describe, onFinalWarning } from '../tracklimits.js';
 
 const COMP_COLOR = { SOFT: 'var(--tyre-soft)', MEDIUM: 'var(--tyre-medium)', HARD: 'var(--tyre-hard)', INTERMEDIATE: 'var(--tyre-inter)', WET: 'var(--tyre-wet)' };
 const list = (raw) => (Array.isArray(raw) ? raw : Object.values(raw || {})).filter(Boolean);
@@ -76,16 +77,17 @@ export class DriverPanel {
     const rcm = list(s.RaceControlMessages?.Messages).filter((m) => mention.test(m.Message || ''));
     const seenMsg = new Set();
     const mentions = rcm.filter((m) => { const k = m.Utc + m.Message; if (seenMsg.has(k)) return false; seenMsg.add(k); return true; });
-    // Track-limit strikes: deleted lap times, minus any the stewards later reinstated
-    // ("CAR 16 (LEC) TIME 1:40.101 WILL BE REINSTATED").
-    const deleted = mentions.filter((m) => /DELETED/.test(m.Message) && /TRACK LIMITS/.test(m.Message)).map((m) => /TIME ([\d:.]+) DELETED/.exec(m.Message)?.[1] || m.Message);
-    for (const m of mentions) {
-      const back = /TIME ([\d:.]+) (?:WILL BE |HAS BEEN )?REINSTATED/.exec(m.Message)?.[1];
-      const i = back ? deleted.indexOf(back) : -1;
-      if (i >= 0) deleted.splice(i, 1);
-    }
-    const strikes = deleted.length;
-    const bw = mentions.some((m) => /BLACK AND WHITE/.test(m.Message));
+    // Deleted laps and track-limits strikes (reinstated laps given back).
+    const tl = trackLimits(s)[num];
+    const strikes = tl?.strikes || 0;
+    const bw = !!tl?.bw.some((x) => x.limits);
+    const lastDel = deletionFor(tl, Number(l.NumberOfLaps), parseLap(l.LastLapTime?.Value));
+    // In qualifying: where a deleted lap would have put them, against everyone's best now.
+    const rankOf = (secs) => {
+      if (kind !== 'quali' || !secs) return null;
+      const q = (x) => list(x?.BestLapTimes)[part - 1]?.Value || x?.BestLapTime?.Value;
+      return 1 + order.filter((n) => n !== num && parseLap(q(lines[n])) && parseLap(q(lines[n])) < secs).length;
+    };
 
     // team radio from this driver
     const clips = list(s.TeamRadio?.Captures).filter((c) => String(c.RacingNumber) === String(num)).slice(-6).reverse();
@@ -98,14 +100,16 @@ export class DriverPanel {
     const model = {
       num, pos: l.Position, tla: d.Tla, name: d.FullName || d.BroadcastName, team: d.TeamName, color: teamColor(d), status,
       gap, intAhead, intBehind, ahead: ahead && dl[ahead]?.Tla, behind: behind && dl[behind]?.Tla, aheadNum: ahead, behindNum: behind,
-      last: l.LastLapTime?.Value, lastCls: l.LastLapTime?.OverallFastest ? 'purple' : l.LastLapTime?.PersonalFastest ? 'green' : '',
+      last: l.LastLapTime?.Value, lastCls: lastDel ? 'deleted' : l.LastLapTime?.OverallFastest ? 'purple' : l.LastLapTime?.PersonalFastest ? 'green' : '', lastDel: lastDel && describe(lastDel),
       best: bestLap, bestRank: stats.PersonalBestLapTime?.Position, ideal: ideal && fmtLap(ideal), idealGain: ideal && bestS ? bestS - ideal : null,
       comp: st?.Compound, age: st?.TotalLaps, fresh: st?.New === 'true' || st?.New === true, pits: l.NumberOfPitStops, lapsDone: l.NumberOfLaps,
       trap: l.Speeds?.ST?.Value, trapBest: stats.BestSpeeds?.ST?.Value, trapRank: stats.BestSpeeds?.ST?.Position, gained, strikes, bw,
+      warned: onFinalWarning(tl), tlPens: (tl?.penalties || []).map((x) => x.text),
+      deleted: (tl?.laps || []).map((e) => [e.lap, e.time, describe(e), e.strike, e.pit, !!e.reinstated, e.utc, e.secs && e.secs < (bestS || Infinity) ? rankOf(e.secs) : null]),
       sectors: list(l.Sectors).map((x, k) => ({ v: x?.Value, cls: x?.OverallFastest ? 'purple' : x?.PersonalFastest ? 'green' : '', segs: list(x?.Segments).map((g) => segClass(g?.Status)), pb: list(stats.BestSectors)[k]?.Value, pbRank: list(stats.BestSectors)[k]?.Position })),
-      laps: laps.map((x) => [x.lap, x.time, x.pb, x.purple, x.pit, x.comp]),
+      laps: laps.map((x) => { const del = deletionFor(tl, x.lap, x.time); return [x.lap, x.time, x.pb && !del, x.purple && !del, x.pit, x.comp, del ? describe(del) : '']; }),
       stints: stintList(s, num).map((x) => [x.Compound, Math.max(0, (Number(x.TotalLaps) || 0) - (Number(x.StartLaps) || 0)), x.New === 'true' || x.New === true]),
-      mentions: mentions.slice(-6).reverse().map((m) => [m.Utc, m.Message]),
+      mentions: mentions.filter((m) => !/\bDELETED\b|\bREINSTATED\b/.test(m.Message)).slice(-6).reverse().map((m) => [m.Utc, m.Message]),
       clips: clips.map((c) => [c.Path, c.Utc]),
       context: this.#context(s, kind, num, l, part, order, bestLap, kind === 'race' ? pens : {}),
       penalty: penaltyBadge(pens[num]),
@@ -212,14 +216,20 @@ export class DriverPanel {
         ${cell(kind === 'race' ? 'Gap to leader' : 'Gap to fastest', esc(m.gap || (m.pos === '1' ? 'Leader' : '–')))}
         ${cell('Car ahead', m.ahead ? `<button class="dv-link" data-num="${esc(m.aheadNum)}">${esc(m.ahead)}</button> ${esc(m.intAhead || '')}` : '–')}
         ${cell('Car behind', m.behind ? `<button class="dv-link" data-num="${esc(m.behindNum)}">${esc(m.behind)}</button> ${esc(m.intBehind || '')}` : '–')}
-        ${cell('Last lap', esc(m.last || '–'), m.lastCls)}
+        ${cell('Last lap', m.lastDel ? `<s>${esc(m.last)}</s>` : esc(m.last || '–'), m.lastCls, m.lastDel ? `Deleted · ${esc(m.lastDel.toLowerCase())}` : '')}
         ${cell('Best lap', esc(m.best || '–'), '', m.bestRank ? `P${esc(m.bestRank)} on best laps` : '')}
         ${cell('Ideal lap', esc(m.ideal || '–'), '', m.idealGain > 0.001 ? `${m.idealGain.toFixed(3)} s left on the table` : m.ideal ? 'Best lap = best sectors' : 'Sum of best sectors')}
         ${cell('Tyre', tyre)}
         ${cell(kind === 'race' ? 'Pit stops' : 'Laps', esc(kind === 'race' ? m.pits ?? 0 : m.lapsDone ?? 0), '', kind === 'race' ? `${esc(m.lapsDone ?? 0)} laps done` : '')}
         ${cell('Speed trap', m.trapBest ? `${esc(m.trapBest)} km/h` : '–', '', m.trapRank ? `P${esc(m.trapRank)} fastest · last ${esc(m.trap || '–')}` : '')}
         ${kind === 'race' ? cell('Since start', m.gained == null ? '–' : m.gained > 0 ? `▲ ${m.gained}` : m.gained < 0 ? `▼ ${-m.gained}` : 'No change', m.gained > 0 ? 'up' : m.gained < 0 ? 'down' : '') : ''}
-        ${cell('Track limits', m.strikes ? `${m.strikes} strike${m.strikes > 1 ? 's' : ''}` : 'Clean', m.strikes >= 3 ? 'bad' : '', m.bw ? 'Black-and-white flag shown' : m.strikes ? 'Lap times deleted' : '')}
+        ${(() => {
+          // Strikes matter in races (three: black-and-white flag; the next one: a penalty).
+          const n = m.deleted.filter((x) => !x[5]).length;
+          if (kind !== 'race') return cell('Deleted laps', n ? String(n) : 'None', '', n ? `${m.strikes} for track limits` : 'No laps deleted');
+          const sub = m.tlPens.length ? `${m.tlPens.join(', ')} for track limits` : m.warned ? 'Black-and-white flag · the next one is reported' : m.bw ? 'Black-and-white flag shown' : n ? `${n} lap${n > 1 ? 's' : ''} deleted` : '';
+          return cell('Track limits', m.strikes ? `${m.strikes} strike${m.strikes > 1 ? 's' : ''}${m.bw ? ' <span class="bw-flag" title="Black-and-white flag"></span>' : ''}` : 'Clean', m.tlPens.length || m.warned ? 'bad' : m.strikes >= 2 ? 'warn' : '', sub);
+        })()}
         ${m.cases.length ? (() => {
           const open = m.cases.filter(([st]) => st === 'investigating' || st === 'after' || st === 'noted');
           const head = open.length ? `${open.length} open` : 'All settled';
@@ -234,6 +244,13 @@ export class DriverPanel {
         ${[0, 1, 2].map((k) => { const x = m.sectors[k] || { segs: [] }; return `<div><div class="dv-k">S${k + 1}</div><div class="segs">${x.segs.map((c) => `<i class="${c}"></i>`).join('')}</div><div class="dv-v ${x.cls}">${esc(x.v || '–')}</div><div class="dv-sub">best ${esc(x.pb || '–')}${x.pbRank ? ` · P${esc(x.pbRank)}` : ''}</div></div>`; }).join('')}
       </div></div>
       <div class="dv-sec"><div class="dv-h">Lap times <span>${lapsTimed.length ? `${lapsTimed.length} timed laps this session` : 'appear as laps are completed'}</span></div>${lapChart(m.laps)}</div>
+      ${m.deleted.length ? `<div class="dv-sec"><div class="dv-h">Deleted laps <span>${m.deleted.filter((x) => !x[5]).length} this session${m.deleted.some((x) => x[5]) ? ` · ${m.deleted.filter((x) => x[5]).length} given back` : ''}</span></div>
+        ${m.deleted.slice().reverse().map(([lap, time, why, strike, pit, back, utc, would]) => `<div class="dv-del${back ? ' back' : ''}">
+          <span class="dv-del-lap">${lap ? `L${esc(lap)}` : '–'}</span>
+          <span class="dv-del-time">${time ? (back ? esc(time) : `<s>${esc(time)}</s>`) : pit ? 'pit lap' : 'no time'}</span>
+          <span class="dv-del-why">${esc(why)}${would ? ` · would be P${would}` : ''}</span>
+          <span class="dv-del-tag">${back ? 'Reinstated' : strike && kind === 'race' ? `Strike ${strike}` : ''}</span>
+          <span class="dv-del-at">${esc(sessionLocalTime(utc, off).slice(0, 5))}</span></div>`).join('')}</div>` : ''}
       ${m.stints.length ? `<div class="dv-sec"><div class="dv-h">Tyres this session</div><div class="dv-stints">${m.stints.map(([c, n, fresh]) => `<span class="dv-stint" style="--c:${COMP_COLOR[c] || 'var(--tyre-unknown)'};flex:${Math.max(1, n)}" title="${esc(c)} · ${n} laps${fresh ? '' : ' (used set)'}">${compoundLetter(c)} ${n}</span>`).join('')}</div></div>` : ''}
       ${m.clips.length ? `<div class="dv-sec"><div class="dv-h">Team radio</div>${m.clips.map(([p, u]) => `<button class="dv-clip" data-radio="${esc(p)}"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>${esc(sessionLocalTime(u, off))}</button>`).join('')}</div>` : ''}
       ${m.mentions.length ? `<div class="dv-sec"><div class="dv-h">Race control</div>${m.mentions.map(([u, t]) => `<div class="dv-rc"><span>${esc(sessionLocalTime(u, off).slice(0, 5))}</span>${esc(t)}</div>`).join('')}</div>` : ''}`;
@@ -257,16 +274,19 @@ export class DriverPanel {
 function lapChart(laps) {
   const timed = laps.filter((x) => x[1]);
   if (!timed.length) return '<div class="dv-chart-empty">No lap times yet.</div>';
-  const clean = timed.filter((x) => !x[4]).map((x) => x[1]).sort((a, b) => a - b);
+  const clean = timed.filter((x) => !x[4] && !x[6]).map((x) => x[1]).sort((a, b) => a - b);
   const best = clean[0] ?? Math.min(...timed.map((x) => x[1]));
   const top = best * 1.08;
   const n = laps.length;
   const W = Math.max(n * 12, 120), H = 70;
-  const bars = laps.map(([lap, t, pb, purple, pit, comp], i) => {
+  const bars = laps.map(([lap, t, pb, purple, pit, comp, del], i) => {
     if (!t) return '';
     const h = Math.max(3, ((top - Math.min(t, top)) / (top - best * 0.995)) * H);
     const fill = purple ? 'var(--purple)' : COMP_COLOR[comp] || 'var(--text-3)';
-    return `<rect x="${i * 12 + 1}" y="${H - h}" width="10" height="${h}" fill="${fill}" opacity="${pit || t > top ? 0.3 : 0.85}"${pb && !purple ? ' stroke="var(--green)" stroke-width="1.5"' : ''}><title>Lap ${lap}: ${fmtLap(t)}${pit ? ' (pit)' : ''}${purple ? ' · fastest overall' : pb ? ' · personal best' : ''}</title></rect>`;
+    const tip = `<title>Lap ${lap}: ${fmtLap(t)}${pit ? ' (pit)' : ''}${del ? ` · deleted (${esc(del.toLowerCase())})` : purple ? ' · fastest overall' : pb ? ' · personal best' : ''}</title>`;
+    // A deleted lap: hollow, outlined in red.
+    if (del) return `<rect class="del" x="${i * 12 + 1.75}" y="${H - h + 0.75}" width="8.5" height="${Math.max(1, h - 1.5)}">${tip}</rect>`;
+    return `<rect x="${i * 12 + 1}" y="${H - h}" width="10" height="${h}" fill="${fill}" opacity="${pit || t > top ? 0.3 : 0.85}"${pb && !purple ? ' stroke="var(--green)" stroke-width="1.5"' : ''}>${tip}</rect>`;
   }).join('');
   return `<div class="dv-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg>
     <div class="dv-chart-axis"><span>Lap ${laps[0]?.[0] ?? ''}</span><span>best ${fmtLap(best)} · faster laps are taller</span><span>Lap ${laps.at(-1)?.[0] ?? ''}</span></div></div>`;
