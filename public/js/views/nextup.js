@@ -10,6 +10,7 @@ import { investigations, STATUS_LABEL } from '../investigations.js';
 import { raceGaps } from '../racegaps.js';
 import { STAR, isFavourite } from '../favourite.js';
 import { ord, liveStandings } from '../championship.js';
+import { trackLimits, summary as limitsSummary } from '../tracklimits.js';
 
 const SHORT = { 'Practice 1': 'FP1', 'Practice 2': 'FP2', 'Practice 3': 'FP3', Qualifying: 'Quali', 'Sprint Qualifying': 'SQ', 'Sprint Shootout': 'SQ', Sprint: 'Sprint', Race: 'Race' };
 
@@ -213,8 +214,8 @@ export class NextUp {
 
   /**
    * After the chequered flag: podium, classification (places gained from the grid,
-   * gaps, stops, best laps), the fastest lap, unserved time penalties added, and the
-   * stewards' cases still open.
+   * gaps, stops, best laps), the fastest lap, unserved time penalties added, track
+   * limits (laps deleted, black-and-white flags, penalties) and the stewards' cases still open.
    */
   #renderResults(el) {
     const s = this.store.state;
@@ -248,8 +249,10 @@ export class NextUp {
         return (gaps[a] ?? 1e9) + owed[a] - ((gaps[b] ?? 1e9) + owed[b]);
       });
     }
+    const tl = trackLimits(s);
+    const tls = limitsSummary(tl);
     const favNum = this.store.favNum();
-    const key = `res|${finalOrder.join(',')}|${order.map((n) => lines[n]?.GapToLeader).join(',')}|${cases.length}|${this.store.selected}|${document.body.dataset.theme}|${favNum}|${this.store.standings?.generated}`;
+    const key = `res|${finalOrder.join(',')}|${order.map((n) => lines[n]?.GapToLeader).join(',')}|${cases.length}|${tls.deleted}|${tls.flagged.length}|${this.store.selected}|${document.body.dataset.theme}|${favNum}|${this.store.standings?.generated}`;
     if (key === this.drawn) return;
     this.drawn = key;
     el.classList.add('hub');
@@ -278,8 +281,10 @@ export class NextUp {
       const chg = moved > 0 ? `<span class="nu-chg up">▲${moved}</span>` : moved < 0 ? `<span class="nu-chg down">▼${-moved}</span>` : '<span class="nu-chg">–</span>';
       const pen = owed[n] ? `<span class="d-pen" title="${official ? 'Time penalty, already in the official order' : 'Time penalty not served: added to the order here'}">+${owed[n]}s</span>` : '';
       const open = cases.some((x) => x.cars.some((c) => c.num === n)) ? '<span class="d-inv after" title="Still with the stewards">INV</span>' : '';
+      const t = tl[n];
+      const bw = t?.bw.some((x) => x.limits) ? `<span class="bw-flag" title="Black-and-white flag for track limits (${t.strikes} strikes${t.penalties.length ? `, then a ${t.penalties.map((x) => x.text.toLowerCase()).join(' and a ')}` : ''})"></span>` : '';
       return `<div class="rs-row${this.store.selected === n ? ' mine' : ''}${n === favNum ? ' fav' : ''}${l.Retired || l.Stopped ? ' out' : ''}" data-select="${esc(n)}" style="--tc:${teamColor(d)}">
-        <span class="rs-pos">${l.Retired || l.Stopped ? '–' : pos}</span>${avatar(d, 'av av-sm')}<b>${n === favNum ? STAR : ''}${esc(d.Tla || n)}</b><span class="rs-team">${esc(d.TeamName || '')}</span><span class="rs-tags">${pen}${open}</span>
+        <span class="rs-pos">${l.Retired || l.Stopped ? '–' : pos}</span>${avatar(d, 'av av-sm')}<b>${n === favNum ? STAR : ''}${esc(d.Tla || n)}</b><span class="rs-team">${esc(d.TeamName || '')}</span><span class="rs-tags">${pen}${open}${bw}</span>
         <span class="rs-grid">${grid ? `P${grid}` : ''}</span>${chg}<span class="rs-gap">${esc(gapText(n))}</span>
         <span class="rs-stops">${esc(l.NumberOfPitStops ?? '')}</span><span class="rs-best${fl?.n === n ? ' purple' : ''}">${esc(l.BestLapTime?.Value || '')}</span></div>`;
     }).join('');
@@ -295,6 +300,8 @@ export class NextUp {
       if (grid) bits.push(`started P${grid}${!out && grid !== pos ? ` (${grid > pos ? `up ${grid - pos}` : `down ${pos - grid}`})` : ''}`);
       if (l.NumberOfPitStops != null) bits.push(`${esc(l.NumberOfPitStops)} stop${Number(l.NumberOfPitStops) === 1 ? '' : 's'}`);
       if (l.BestLapTime?.Value) bits.push(`best lap ${esc(l.BestLapTime.Value)}${fl?.n === favNum ? ' (fastest)' : ''}`);
+      const gone = tl[favNum]?.laps.filter((e) => !e.reinstated).length;
+      if (gone) bits.push(`${gone} lap${gone === 1 ? '' : 's'} deleted${tl[favNum].bw.some((x) => x.limits) ? ', black-and-white flag' : ''}`);
       const ch = liveStandings(s, this.store.standings, this.store.schedule)?.rows.get(d.Tla);
       if (ch) bits.push(`+${ch.add} pts → ${ord(ch.newPos)} in the championship (${ch.now} pts)`);
       favLine = `<p class="rs-fav" data-select="${esc(favNum)}">${STAR}<span>${bits.join(' · ')}</span></p>`;
@@ -308,6 +315,7 @@ export class NextUp {
       <div class="rs-podium">${[podium[1], podium[0], podium[2]].filter(Boolean).join('')}</div>
       ${favLine}
       ${fl ? `<p class="rs-fl"><span class="rs-flag">Fastest lap</span> <b data-select="${esc(fl.n)}">${esc(who(fl.n).Tla || fl.n)}</b> ${esc(fl.v)}${fl.lap ? ` · lap ${esc(fl.lap)}` : ''}</p>` : ''}
+      ${tls.deleted ? `<p class="rs-tl"><span class="rs-flag tl">Track limits</span> ${tls.deleted} lap${tls.deleted === 1 ? '' : 's'} deleted${tls.top.length ? ` · most: ${tls.top.slice(0, 3).map((x) => `<b data-select="${esc(x.num)}">${esc(x.tla)}</b> ${x.n}`).join(', ')}` : ''}${tls.flagged.length ? ` · black-and-white flag: ${tls.flagged.map(esc).join(', ')}` : ''}${tls.penalised.length ? ` · penalised: ${tls.penalised.map(esc).join(', ')}` : ''}</p>` : ''}
       ${changed.length ? `<p class="nu-note">Time penalties added: ${changed.map((x) => `${esc(who(x.n).Tla || x.n)} P${x.from} → P${x.to}`).join(', ')}.</p>` : ''}
       <div class="rs-table"><div class="rs-row rs-th"><span class="rs-pos">Pos</span><span></span><b>Driver</b><span class="rs-team"></span><span class="rs-tags"></span><span class="rs-grid">Grid</span><span class="nu-chg">+/−</span><span class="rs-gap">Gap</span><span class="rs-stops">Stops</span><span class="rs-best">Best lap</span></div>${rows}</div>
       ${cases.length ? `<div class="nu-why"><h4>Still with the stewards</h4>${cases.map((x) => `<div class="rs-case"><b>${x.cars.map((c) => esc(c.tla)).join(' & ')}</b><span>${esc(STATUS_LABEL[x.status])}</span><em>${esc(x.reason || 'Incident')}${x.where ? ` · ${esc(x.where.toLowerCase())}` : ''}</em></div>`).join('')}

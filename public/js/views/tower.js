@@ -5,6 +5,7 @@ import { penalties, penaltyBadge } from '../penalties.js';
 import { investigations, openByCar, STATUS_LABEL } from '../investigations.js';
 import { avatar } from '../media.js';
 import { STAR } from '../favourite.js';
+import { trackLimits, deletionFor, describe, onFinalWarning } from '../tracklimits.js';
 
 // prio: higher = kept longer when space runs out. min = px needed.
 const COLUMNS = [
@@ -116,7 +117,7 @@ export class Tower {
     e.innerHTML = `
       <div class="c-pos"><span class="posn"></span></div>
       <div class="c-delta"></div>
-      <div class="c-driver"><span class="d-av"></span><span class="d-fav" hidden title="Your favourite driver">${STAR}</span><span class="d-tla"></span><span class="d-num"></span><span class="d-name"></span><span class="d-pen" hidden title="Penalty not served yet"></span><span class="d-inv" hidden>INV</span><span class="d-badge" hidden></span></div>
+      <div class="c-driver"><span class="d-av"></span><span class="d-fav" hidden title="Your favourite driver">${STAR}</span><span class="d-tla"></span><span class="d-num"></span><span class="d-name"></span><span class="d-pen" hidden title="Penalty not served yet"></span><span class="d-inv" hidden>INV</span><span class="d-bw bw-flag" hidden></span><span class="d-badge" hidden></span></div>
       <div class="c-tyre"><span class="tyre"></span><span class="tyre-age"></span></div>
       <div class="c-num c-gap r"></div>
       <div class="c-num c-int r"></div>
@@ -131,7 +132,7 @@ export class Tower {
     const q = (s) => e.querySelector(s);
     r = {
       el: e, cache: {},
-      pos: q('.posn'), fav: q('.d-fav'), delta: q('.c-delta'), num: q('.d-num'), tla: q('.d-tla'), name: q('.d-name'), badge: q('.d-badge'), pen: q('.d-pen'), inv: q('.d-inv'), av: q('.d-av'),
+      pos: q('.posn'), fav: q('.d-fav'), delta: q('.c-delta'), num: q('.d-num'), tla: q('.d-tla'), name: q('.d-name'), badge: q('.d-badge'), pen: q('.d-pen'), inv: q('.d-inv'), bw: q('.d-bw'), av: q('.d-av'),
       tyre: q('.tyre'), age: q('.tyre-age'), gap: q('.c-gap'), int: q('.c-int'), last: q('.c-last'), best: q('.c-best'),
       sectors: [...e.querySelectorAll('.c-sec')].map((s) => ({ segs: s.querySelector('.segs'), v: s.querySelector('.sec-v') })),
       speed: q('.c-speed'), pits: q('.c-pits'),
@@ -180,6 +181,8 @@ export class Tower {
     const pens = kind === 'race' ? penalties(s, this.store.history) : {};
     // Stewards' cases still open (under investigation now, or after the session).
     const inv = openByCar(investigations(s));
+    // Deleted laps and black-and-white flags, from race control.
+    const tl = trackLimits(s);
     const favNum = this.store.favNum?.();
     const seen = new Set();
     order.forEach((num, i) => {
@@ -231,6 +234,9 @@ export class Tower {
       const cases = (inv[num] || []).filter((x) => x.status !== 'noted');
       const invTip = cases.map((x) => `${STATUS_LABEL[x.status]}: ${x.reason || 'incident'}${x.where ? ` (${x.where.toLowerCase()})` : ''}`).join('\n');
       if (r.cache.inv !== invTip) { r.cache.inv = invTip; r.inv.hidden = !cases.length; r.inv.title = invTip; r.inv.classList.toggle('after', cases.length > 0 && cases.every((x) => x.status === 'after')); }
+      // On the final warning for track limits: one more and it goes to the stewards.
+      const bwTip = kind === 'race' && onFinalWarning(tl[num]) ? `Black-and-white flag for track limits (${tl[num].strikes} strikes): the next one is reported to the stewards` : '';
+      if (r.cache.bw !== bwTip) { r.cache.bw = bwTip; r.bw.hidden = !bwTip; r.bw.title = bwTip; }
 
       let badge = '', bcls = 'd-badge';
       if (l.Retired) { badge = kind === 'race' ? 'DNF' : 'OUT'; bcls += ' out'; }
@@ -271,8 +277,12 @@ export class Tower {
 
       // laps
       const last = l.LastLapTime || {};
-      const lastCls = last.OverallFastest ? ' purple' : last.PersonalFastest ? ' green' : '';
-      this.#set(r, 'last', r.last, esc(last.Value || ''), `c-num c-last r${lastCls}`, true);
+      // Race control deleted it: struck through (it no longer counts, so no purple or green).
+      const del = last.Value ? deletionFor(tl[num], Number(l.NumberOfLaps), parseLap(last.Value)) : null;
+      const lastCls = del ? ' deleted' : last.OverallFastest ? ' purple' : last.PersonalFastest ? ' green' : '';
+      this.#set(r, 'last', r.last, del ? `<s>${esc(last.Value)}</s>` : esc(last.Value || ''), `c-num c-last r${lastCls}`, true);
+      const delTip = del ? `Lap ${del.lap || ''} deleted: ${describe(del).toLowerCase()}` : '';
+      if (r.cache.delTip !== delTip) { r.cache.delTip = delTip; r.last.title = delTip; }
       let best = l.BestLapTime?.Value || '';
       if (kind === 'quali') {
         const bl = Array.isArray(l.BestLapTimes) ? l.BestLapTimes : Object.values(l.BestLapTimes || {});

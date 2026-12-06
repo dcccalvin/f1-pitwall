@@ -1,6 +1,7 @@
 // Pace: lap times (or, in races, gap to the leader) lap by lap for the selected
 // driver and the top five, so you can see who is quicker and whose tyres are fading.
 import { esc, teamColor, driverOrder, sessionKind, fmtLap } from '../format.js';
+import { trackLimits, deletionFor } from '../tracklimits.js';
 
 export class Pace {
   constructor(store) {
@@ -41,8 +42,11 @@ export class Pace {
     const sel = this.store.selected;
     const nums = [...new Set([sel, ...order.slice(0, 5)].filter(Boolean))].slice(0, 6);
     const now = this.store.playNow();
-    const series = nums.map((n) => ({ n, laps: h.of(n, now) }));
-    const key = JSON.stringify([this.mode, sel, nums, h.version, this.canvas.clientWidth, this.canvas.clientHeight, Math.floor(now / 5000), document.body.dataset.theme]);
+    // Deleted laps are drawn hollow (they arrive after the lap, so they're part of the key).
+    const tl = trackLimits(s);
+    const series = nums.map((n) => ({ n, laps: h.of(n, now), del: tl[n] }));
+    const dels = nums.map((n) => tl[n]?.laps.filter((e) => !e.reinstated).length || 0);
+    const key = JSON.stringify([this.mode, sel, nums, h.version, dels, this.canvas.clientWidth, this.canvas.clientHeight, Math.floor(now / 5000), document.body.dataset.theme]);
     if (key === this.key) return;
     this.key = key;
     this.#draw(s, series, sel);
@@ -62,14 +66,14 @@ export class Pace {
     const col = (v) => css.getPropertyValue(v).trim();
 
     // pick values
-    const pts = series.map(({ n, laps }) => {
+    const pts = series.map(({ n, laps, del }) => {
       let p;
       if (this.mode === 'gap') p = laps.filter((x) => x.gap != null).map((x) => [x.lap, x.gap, x.pit]);
       else {
         const times = laps.filter((x) => x.time && !x.pit).map((x) => x.time).sort((a, b) => a - b);
         const med = times[Math.floor(times.length / 2)] || 0;
         // drop out laps, safety-car laps and other slow outliers so the scale stays useful
-        p = laps.filter((x) => x.time && !x.pit && x.time < med * 1.07).map((x) => [x.lap, x.time, x.pit]);
+        p = laps.filter((x) => x.time && !x.pit && x.time < med * 1.07).map((x) => [x.lap, x.time, x.pit, !!deletionFor(del, x.lap, x.time)]);
       }
       return { n, p };
     });
@@ -80,7 +84,7 @@ export class Pace {
       const last = pts[i].p.at(-1);
       const v = last ? (this.mode === 'gap' ? (last[1] ? `+${last[1].toFixed(1)}` : 'leader') : fmtLap(last[1])) : '';
       return `<button data-num="${esc(n)}" class="${n === sel ? 'sel' : ''}" style="--tc:${teamColor(dl[n])}"><i></i>${esc(dl[n]?.Tla || n)} <span>${esc(v)}</span></button>`;
-    }).join('');
+    }).join('') + (this.mode === 'laps' && all.some((q) => q[3]) ? '<span class="pc-del" title="Lap times race control deleted (track limits and the like)"><i></i>deleted</span>' : '');
     if (all.length < 2) return;
 
     const pad = { l: 46, r: 12, t: 12, b: 24 };
@@ -119,7 +123,12 @@ export class Pace {
       p.forEach(([lap, v], k) => { const x = X(lap), y = Y(v); if (k) g.lineTo(x, y); else g.moveTo(x, y); });
       g.stroke();
       g.setLineDash([]);
-      for (const [lap, v] of p) { g.beginPath(); g.arc(X(lap), Y(v), isSel ? 2.6 : 1.8, 0, Math.PI * 2); g.fill(); }
+      for (const [lap, v, , gone] of p) {
+        g.beginPath(); g.arc(X(lap), Y(v), gone ? (isSel ? 3.6 : 3) : isSel ? 2.6 : 1.8, 0, Math.PI * 2);
+        if (!gone) { g.fill(); continue; }
+        // A deleted lap: a hollow ring in red, the team colour inside.
+        g.save(); g.fillStyle = col('--panel'); g.fill(); g.lineWidth = 1.6; g.strokeStyle = col('--flag-red'); g.stroke(); g.restore();
+      }
       g.globalAlpha = 1;
     });
   }

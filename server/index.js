@@ -28,6 +28,9 @@ import { applyMessage as applyMsg } from '../public/js/merge.js';
 import { Timeline, MAX_DELAY_S } from './timeline.js';
 import { loadConfig, saveConfig } from './config.js';
 import { INIT } from '../public/js/merge.js';
+import { timestampLogs } from './logtime.js';
+
+timestampLogs(); // logs\pitwall.log (start.cmd --background): every line says when
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -122,8 +125,9 @@ function backfillHistory(state) {
       if (!line) continue;
       let e;
       try { e = JSON.parse(line); } catch { continue; }
-      if (e.type === 'init') { applyMsg(tmp, INIT, e.data); continue; }
+      if (e.type === 'init') { applyMsg(tmp, INIT, e.data); history.onMessage(e.t, '__init', e.data, tmp); continue; }
       applyMsg(tmp, e.topic, e.data);
+      if (e.topic === 'TrackStatus') history.onMessage(e.t, e.topic, e.data, tmp);
       if (e.topic === 'TimingData') { history.onMessage(e.t, e.topic, e.data, tmp); n++; }
     }
     console.log(`[history] rebuilt from recording (${n} timing messages)`);
