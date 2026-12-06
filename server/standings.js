@@ -49,6 +49,16 @@ const resultRow = (r) => ({
   time: r.Time?.time || null, millis: Number(r.Time?.millis) || null,
   name: fullName(r.Driver), team: r.Constructor?.name || '', teamId: r.Constructor?.constructorId || '',
 });
+/**
+ * Each driver's team as of a race: Jolpica lists every team a driver raced for in the season,
+ * not in date order (Lawson 2026: "rb, red_bull" while racing for Racing Bulls), so take the
+ * team from that race's result when the driver was in it.
+ */
+function teamsFrom(drivers, results) {
+  const at = new Map((results || []).filter((r) => r.teamId).map((r) => [r.code, r]));
+  return drivers.map((d) => (at.has(d.code) ? { ...d, team: at.get(d.code).team, teamId: at.get(d.code).teamId } : d));
+}
+
 const raceInfo = (race) => ({ round: Number(race.round), name: race.raceName, date: race.date, circuit: race.Circuit?.circuitName || '', locality: race.Circuit?.Location?.locality || '' });
 
 /** Jolpica's current standings and last race, kept 30 minutes. */
@@ -60,13 +70,14 @@ async function jolpica({ force = false } = {}) {
     const last = await get('current/last/results.json').catch(() => null);
     const list = st.StandingsTable?.StandingsLists?.[0];
     const race = last?.RaceTable?.Races?.[0];
+    const results = race ? (race.Results || []).map(resultRow) : null;
     cache = {
       at: Date.now(),
       data: {
         generated: Date.now(), season: Number(list?.season) || null, round: Number(list?.round) || 0,
-        drivers: (list?.DriverStandings || []).map(driverRow),
+        drivers: teamsFrom((list?.DriverStandings || []).map(driverRow), results),
         teams: (ct?.StandingsTable?.StandingsLists?.[0]?.ConstructorStandings || []).map(teamRow),
-        last: race ? { ...raceInfo(race), results: (race.Results || []).map(resultRow) } : null,
+        last: race ? { ...raceInfo(race), results } : null,
       },
     };
   } catch (e) {
@@ -232,7 +243,7 @@ export async function roundReport(n, { schedule = null } = {}) {
     if (!race) throw new Error(`no result for round ${round}`);
     info = raceInfo(race);
     results = (race.Results || []).map(resultRow);
-    drivers = ((await get(`${season}/${round}/driverStandings.json`)).StandingsTable?.StandingsLists?.[0]?.DriverStandings || []).map(driverRow);
+    drivers = teamsFrom(((await get(`${season}/${round}/driverStandings.json`)).StandingsTable?.StandingsLists?.[0]?.DriverStandings || []).map(driverRow), results);
     teams = ((await get(`${season}/${round}/constructorStandings.json`).catch(() => null))?.StandingsTable?.StandingsLists?.[0]?.ConstructorStandings || []).map(teamRow);
   }
   let pd = [], pt = [];
