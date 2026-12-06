@@ -122,8 +122,9 @@ function backfillHistory(state) {
       if (!line) continue;
       let e;
       try { e = JSON.parse(line); } catch { continue; }
-      if (e.type === 'init') { applyMsg(tmp, INIT, e.data); continue; }
+      if (e.type === 'init') { applyMsg(tmp, INIT, e.data); history.onMessage(e.t, '__init', e.data, tmp); continue; }
       applyMsg(tmp, e.topic, e.data);
+      if (e.topic === 'TrackStatus') history.onMessage(e.t, e.topic, e.data, tmp);
       if (e.topic === 'TimingData') { history.onMessage(e.t, e.topic, e.data, tmp); n++; }
     }
     console.log(`[history] rebuilt from recording (${n} timing messages)`);
