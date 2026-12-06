@@ -43,6 +43,8 @@ export class Transcriber extends EventEmitter {
     this.file = path.join(cacheDir, 'transcripts.json');
     this.done = {};
     try { this.done = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { /* none yet */ }
+    // Clips over 30 s used to be cut off there: do those again (in full) when they're next needed.
+    for (const [k, v] of Object.entries(this.done)) if (v?.secs > 30 && !v.whole) delete this.done[k];
     this.queue = [];
     this.busy = false;
     this.state = enabled ? 'idle' : 'off'; // idle | loading | ready | working | unavailable | off
@@ -166,6 +168,7 @@ export class Transcriber extends EventEmitter {
             chunks: (r.chunks || []).map((c) => ({ t: c.t, text: clean(c.text) })).filter((c) => c.text),
             secs: r.secs,
             took: r.took,
+            whole: true, // read in 30 s pieces when longer (see transcribe-worker.js)
             model: this.model.split('/').pop(),
           };
           this.done[clip] = entry;
