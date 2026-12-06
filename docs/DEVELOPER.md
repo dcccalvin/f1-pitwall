@@ -95,7 +95,9 @@ server/
   record.js               `npm run record`: recorder without the dashboard
   timeline.js             State + rolling history, so each screen can watch with its own delay
   weekend.js              "Up next": next session, starting grid after penalties, start forecast, this weekend's results
-  standings.js            Drivers' and constructors' standings and the last race's result (Jolpica)
+  standings.js            Both championships and the last race's result (Jolpica), the stewards' later decisions applied, any round's report
+  stewards.js             The stewards' decisions for the latest event, from the FIA's documents page and its PDFs
+  pdftext.js              A small PDF text reader for the FIA's documents (no dependency)
   transcribe.js           Team radio -> text with a local Whisper model (queue, cache, the model's process)
   transcribe-worker.js    The model's own process: decodes each mp3 and runs Whisper, away from the server
   keepawake.js            Holds off sleep while a live session is on (Windows: SetThreadExecutionState via PowerShell; macOS: caffeinate)
@@ -106,6 +108,8 @@ tools/
   schedule-sessions.ps1   Windows: one scheduled task per remaining session that wakes the PC and runs start.cmd --background
   check-maps.mjs          npm run check:maps: every circuit with a known direction is drawn the right way round
   check-limits.mjs        npm run check:limits: the deleted-lap reader against real messages and every recording
+  check-standings.mjs     npm run check:standings: decisions, the classification and both championships against Abu Dhabi 2026
+  fixtures/               Saved answers for the checks (Jolpica's standings and the FIA's decisions after Abu Dhabi 2026)
 
 public/
   index.html              Page skeleton: top bar, every panel's markup (parked until the layout places it), dialogs
@@ -123,13 +127,14 @@ public/
   js/crossover.js         Lap times as a weather signal: slicks slowing, inters quickening, which is faster
   js/media.js             Driver photos, team logos, car images (F1's public images via /api/img)
   js/favourite.js         Your favourite driver: saved per device, matched by three-letter code, the star icon
+  js/classification.js    The result as it will stand: unserved penalties and the stewards' later decisions added (shared with the server)
   js/championship.js      Points tables, "if it ended now" standings, points left in the season, who can still win
   js/trackgeo.js          Circuit outline -> screen (MultiViewer's rotation, then y flipped), your turn and mirror, which way each circuit runs
   js/layout.js            Dock layout: columns, tab groups, drag and drop, presets, phone tabs, focus mode
   js/views/
     header.js             Top bar: event, lap / clock / countdowns, track status pill, weather, rain chip
     tower.js              Timing tower (columns, sectors, tyres, gaps, penalties, photos)
-    nextup.js             "Up next" between sessions: countdown, forecast, starting grid and why it changed
+    nextup.js             "Up next" between sessions: countdown, forecast, starting grid and why it changed; the results card; How it ended
     map.js                Track map: outline, cars, grid before the start, follow mode, marshal sectors, turn and mirror
     driver.js             Driver panel: one followed driver in detail, pit rejoin estimate, quali cut-off, championship
     standings.js          Championship panel: drivers' and constructors' standings, live points, the title fight
@@ -255,7 +260,8 @@ Things that are not obvious and that the code depends on:
 | `GET /api/forecast?lat&lon` | 3-hour rain forecast on a 7×7 grid around the circuit (Open-Meteo). |
 | `GET /api/radar` | RainViewer radar frame list. |
 | `GET /api/nextup` | Next session, starting grid after penalties, start forecast and `weekend` (each finished session of the meeting with everyone's place) (`server/weekend.js`). `?fresh` skips the cache. |
-| `GET /api/standings` | `{ season, round, drivers, teams, last }`: both championships after the last counted round and that race's result (`server/standings.js`, Jolpica, cached 30 minutes). `?fresh` skips the cache. |
+| `GET /api/standings` | `{ season, round, drivers, teams, last }`: both championships after the last counted round and that race's result (`server/standings.js`, Jolpica, cached 30 minutes). For three days after a race also `stewards: { event, decisions }`, and, when a decision isn't in Jolpica yet, the standings with it applied: `corrected`, `corrections` and `moved` (see 6.5). `?fresh` skips the cache. |
+| `GET /api/round?n` | How round `n` ended (the latest if left out): `{ round, rounds, name, date, results, corrections, drivers, teams }`, each standings row with `prev` and `gained` against the round before. The latest round is kept 10 minutes, older ones 6 hours. |
 | `GET /api/schedule` | The season's sessions and circuits with coordinates (Jolpica). |
 
 "This laptop only" means the request must come from `localhost` (`isLocal()`), so a phone on the Wi-Fi can't change your token or stop a live recording.
@@ -282,6 +288,22 @@ Model choice (`transcribeModel`, `transcribeDtype` in `config.json`): `whisper-s
 
 `F1Feed` reconnects with its own schedule (1, 2, 4, 8, 15 s), classifies network errors as `offline`, and forces a reconnect when nothing has arrived for 45 s (20 s while timing is flowing, i.e. during a running session). Each connection attempt gets 20 s (`CONNECT_TIMEOUT_MS`) and its first HTTP request 15 s. Without those limits a half-dead network left one attempt hanging for up to 5 minutes, which blacked out about 22 minutes of the 2026 São Paulo GP. Its `status` tells the browser when the link went down, when it will retry and how long it was down; the yellow/red bar under the top bar is drawn from that.
 
+### 6.5 Penalties after the feed (`server/stewards.js`, `server/standings.js`, `public/js/classification.js`)
+
+F1's feed closes soon after the flag, but the stewards can still be deciding cases left "after the race". In Abu Dhabi 2026 Norris's 5 s came three hours after the flag (FIA document 62): P4 → P5, which put Red Bull back ahead of McLaren. Race control only ever said "will be investigated after the race", and Jolpica took a day or more to catch up.
+
+- **Reading the decisions.** `stewards()` reads the FIA's documents page (`fia.com/documents/championships/fia-formula-one-world-championship-14`). The first `event-title` block is the latest event and the only one with its documents listed. It keeps the `Infringement`, `Offence` and `Decision` documents with a car number, downloads each PDF once (its text is kept in `cache/fia/`) and reads Driver, Session, Fact and Decision with `pdfText()`. The FIA's PDFs use FlateDecode streams and Identity-H fonts with ToUnicode maps; `pdftext.js` handles exactly that and skips images and embedded fonts. `decisionPenalty()` turns the Decision line into `{ kind: 'time' | 'dt' | 'sg' | 'dsq', secs }`, or null for no further action, a reprimand, a fine or a grid drop.
+- **Which session.** `sessionGroup()` puts the document's Session line into practice, qualifying, sprint qualifying, sprint or race. The reconnaissance and formation laps count as the race (Abu Dhabi 2026: car 51's practice start, document 60).
+- **Only what the feed never had.** `afterFeed(decisions, raceControlTexts, session)` drops every decision whose penalty race control announced (matched by car and penalty), because those are already in F1's order or added as unserved. What's left is what the feed couldn't know.
+- **Never twice.** The documents only count once the flag is out (a replay doesn't learn the future) and only for the same event. In the browser, `liveStandings()` adds them to the provisional result. Once Jolpica has the race, the app leaves Jolpica's standings alone unless a decision the feed never carried exists (`result.post`). On the server, `findFix()` applies a decision to Jolpica's result only when it can show Jolpica lacks it:
+  1. If the session on screen is that race and finished, its order is F1's result without the decision.
+  2. Otherwise it uses OpenF1's result, but only when OpenF1's race time for the car is the penalty more than Jolpica's (OpenF1 had Norris P5 the same evening).
+
+  `applyFix()` then moves points and wins and reports `corrections` and who `moved`. When Jolpica catches up, nothing changes and `corrected` is false. Lawson's points are the reason team line-ups come from the race result (`teamsFrom()`): Jolpica lists every team a driver raced for in the season, not in order.
+- **Cases settled.** `settledBy(state, stewards)` maps a stewards' case (`investigations.js`) to the document that decided it. The tower drops its INV badge, and the driver panel and results card show the decision.
+
+`npm run check:standings` covers all of this against the Abu Dhabi recording and `tools/fixtures/abu-dhabi-2026.json`.
+
 ## 7. The front end
 
 ### 7.1 The store (`public/js/app.js`)
@@ -303,7 +325,8 @@ One object, `store`, is passed to every view. The useful parts:
 | `alerts` | Whether the followed driver gets pop-ups. |
 | `fav`, `favNum()`, `setFavourite(f)` | Your favourite driver (`{ num, tla, name, team, colour }`), their car number in the session on screen (or `null`), and setting it (a record, a car number in this session, or `null`). |
 | `favAuto`, `favAlerts`, `favRadio` | Follow them when a session starts; pop-ups for them while following someone else; play their radio as it arrives. Each has a `set…(on)`. |
-| `standings` | The `/api/standings` answer, refreshed every 30 minutes. |
+| `standings` | The `/api/standings` answer, refreshed every 5 minutes (the server keeps Jolpica's for 30). |
+| `showRound` | The round the How it ended page shows (`'last'` or a number), or `null` when it's closed. |
 
 ### 7.2 Views
 
@@ -345,7 +368,8 @@ Full states also arrive on reconnects, delay changes and replay jumps. They are 
 - `tracklimits.js`: `trackLimits(state)` reads race control into `{ [num]: { laps, strikes, bw, penalties } }`, each lap `{ lap, time, secs, turn, reason, limits, pit, next, strike, reinstated }` (memoised, so call it from `update()`). `deletionFor(car, lap, secs)` says whether a lap of the lap history was deleted, `describe(entry)` words it, `onFinalWarning(car)` is the black-and-white flag still standing, `summary(all)` is the whole session. The message formats it reads are listed at the top of the file; `npm run check:limits` shows any new wording in your recordings.
 - `penalties.js`: `penalties(state, history)` gives each car's owed time penalty, drive-through or stop-go.
 - `favourite.js`: `isFavourite(fav, num, tla)` for any row you draw, `favouriteNum(fav, driverList)`, and `STAR` (the icon). Match on the three-letter code first: a driver's race number can change between seasons.
-- `championship.js`: `liveStandings(state, standings, schedule)` adds the points each car would score from its current place (races and sprints, from lights out until the round shows up in Jolpica's standings); `pointsLeft(round, schedule)`, `titleRace(rows, left)`, `sessionRound()`, `ord()`. Change `RACE_POINTS` / `SPRINT_POINTS` if the points system changes.
+- `classification.js`: `classify(state, { history, stewards })` is the result as it will stand, `{ order, feedOrder, official, extra, post, changed, dsq }`: unserved penalties added until F1 finalises the result, and the stewards' decisions after the feed (6.5). The results card, the championship and the server all use it, so they agree. Also `decisionPenalty()`, `afterFeed()`, `sessionGroup()`, `settledBy()`, `sameEvent()`.
+- `championship.js`: `liveStandings(state, standings, schedule, { history, stewards })` adds the points each car would score from its place in `classify()`'s order (races and sprints, from lights out until the round shows up in Jolpica's standings, or later if a stewards' decision is missing there). `mode` is `live`, `provisional` or `corrected`; `pointsLeft(round, schedule)`, `titleRace(rows, left)`, `sessionRound()`, `ord()`. Change `RACE_POINTS` / `SPRINT_POINTS` if the points system changes.
 - `trackgeo.js`: `projector(outline, { turn, mirror }, circuitKey)` turns MultiViewer's circuit coordinates (outline, corners, marshal sectors, GPS positions) into screen coordinates. F1's y axis points up and the screen's down, so the y flip after the rotation is what keeps circuits from coming out mirrored. It also checks the result against `DIRECTION` (which way each circuit runs) and puts a mirrored outline right.
 - `media.js`: `avatar(driver)`, `headshot`, `teamLogo`, `carImage`, `img()`. Images that fail to load remove themselves.
 - `tracker.js`: `EstimatedTracker` (positions from timing loops: `progress()`, `visible()`, `pace()`, `last()`) and `GpsTracker` (F1 TV positions).
@@ -419,9 +443,10 @@ There is no test framework; the app is tested by running it.
 - **Recordings are real fixtures.** `npm run replay -- <file> --speed 10 --skip 900`, or the Replays list and player bar, replay any saved session with exactly what F1 sent: red flags, rain, qualifying knock-outs, reconnects. Keep interesting ones.
 - **Run a second copy** with `--port 3111 --no-record` to test a change while the main one keeps recording.
 - **Deleted laps**: `npm run check:limits` checks the race-control reader against messages F1 really sent (pit laps, next-lap pairs, laps given back, double yellows), then reads every recording and lists anything it didn't understand. Pass a folder to read other recordings: `node tools/check-limits.mjs <folder>`.
+- **Penalties and the championship**: `npm run check:standings` checks the FIA document reader, `classify()`, `liveStandings()` and the server's `findFix()`/`applyFix()` against the 2026 Abu Dhabi race. Expected: Norris P5 and Russell P4, Red Bull 485 ahead of McLaren 484, Lawson's points with Racing Bulls, nothing added twice once Jolpica has the decision, and nothing from the documents mid-race. It needs that race's recording; pass its folder if it isn't in `recordings/`: `node tools/check-standings.mjs <folder>`.
 - **Track maps**: `npm run check:maps` checks every circuit in `DIRECTION` is drawn the right way round (not as its mirror image), and that turning and mirroring behave. It uses `cache/circuits/` and downloads any outline it doesn't have.
 - **Syntax check** everything quickly: `for f in server/*.js public/js/*.js public/js/views/*.js; do node --check "$f"; done`.
-- **Pure functions can be tried in Node directly**, since `format.js`, `merge.js`, `history.js`, `penalties.js`, `tracklimits.js`, `crossover.js` and `trackgeo.js` have no browser dependencies:
+- **Pure functions can be tried in Node directly**, since `format.js`, `merge.js`, `history.js`, `penalties.js`, `tracklimits.js`, `classification.js`, `championship.js`, `crossover.js` and `trackgeo.js` have no browser dependencies:
   ```bash
   node -e "import('./public/js/format.js').then(f => console.log(f.parseLap('1:13.018')))"
   ```
@@ -438,13 +463,14 @@ Everything is free and needs no account. If one disappears, only its own feature
 | F1 live timing (`livetiming.formula1.com`) | All timing, radio clips | No live data; replays and demo still work. |
 | MultiViewer (`api.multiviewer.app`) | Circuit outlines, pit-loss figures | Cached outlines keep working; new circuits show no map. |
 | F1 media (`media.formula1.com`) | Driver photos, team logos, cars | No pictures (cached ones stay). |
-| OpenF1 (`api.openf1.org`) | Up next: sessions, starting grid, qualifying result, drivers, this weekend's session results | Falls back to formula1.com's grid and the feed's own qualifying order; the favourite's card leaves out the weekend. |
+| OpenF1 (`api.openf1.org`) | Up next: sessions, starting grid, qualifying result, drivers, this weekend's session results; F1's result after the stewards' later decisions | Falls back to formula1.com's grid and the feed's own qualifying order; the favourite's card leaves out the weekend; a later decision is applied only while the race's own timing is on screen. |
+| FIA documents (`www.fia.com`) | The stewards' decisions, including those made after F1's feed closed | Penalties given after the race wait for Jolpica; cases left "after the race" stay open on screen. |
 | formula1.com results pages | Penalty explanation under the grid (and the grid itself as a fallback) | The grid still shows; drivers read "Down 5" without a reason. |
 | Open-Meteo | Rain forecast on the radar, forecast for the start | No forecast. |
 | Hugging Face (first run only) | Downloading the Whisper speech model into `cache/models/` | Transcription waits until it can download; once downloaded it works offline. |
 | RainViewer | Radar frames | No radar frames. |
 | Esri (ArcGIS) | Grey base map under the radar | Radar without a base map. |
-| Jolpica (Ergast) | Season schedule, circuit coordinates, both championships, the last race's result | No schedule-based countdown or weather location; no Championship panel or championship lines. |
+| Jolpica (Ergast) | Season schedule, circuit coordinates, both championships, every round's result | No schedule-based countdown or weather location; no Championship panel, championship lines or How it ended. |
 
 ## 11. Conventions
 
