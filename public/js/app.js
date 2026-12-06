@@ -455,11 +455,12 @@ wakeLock();
 
 // ------------------------------------------------------------------ schedule
 fetch('/api/schedule').then((r) => r.json()).then((sch) => { store.schedule = sch; dirty.add('*'); }).catch(() => {});
-// Championship standings (for your favourite and the live points); the server keeps them 30 minutes.
+// Championship standings (for your favourite and the live points). The server keeps Jolpica's
+// for 30 minutes; for a few days after a race it also checks the stewards' decisions every 5.
 function loadStandings() {
   fetch('/api/standings').then((r) => r.json()).then((j) => { if (j.drivers?.length) { store.standings = j; dirty.add('*'); } }).catch(() => {});
 }
 loadStandings();
-setInterval(loadStandings, 30 * 60000);
+setInterval(loadStandings, 5 * 60000);
 // Between sessions, notice when an old session goes stale or the next one comes close.
 setInterval(() => dirty.add('*'), 30000);

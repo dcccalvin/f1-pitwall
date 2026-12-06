@@ -1321,3 +1321,12 @@ body.replaying .delay-btn { display: none; }
 }
 .nu-fav-k [data-show-panel] { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .nu-fav-k [data-show-panel]:hover { color: var(--text); }
+
+/* Penalties the championship includes: unserved ones, and the stewards' decisions after the feed closed */
+.tag.pen { color: var(--flag-red); box-shadow: inset 0 0 0 1px var(--flag-red); margin-right: 3px; }
+.ch-note.pen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.ch-note.pen small { color: var(--text-3); }
+.ch-pen-k { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--flag-red); margin-right: 4px; }
+.ch-sep { color: var(--text-4); }
+.ch-who b .d-pen { font-size: 9px; padding: 1px 4px; margin-left: 5px; }
+.ch-add.minus { color: var(--down); }
